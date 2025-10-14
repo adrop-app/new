@@ -55,9 +55,6 @@ export enum OrderType {
   DELIVERY = 'DELIVERY'
 }
 
-// Department Types
-export { Department, KitchenStatus, KitchenItemStatus, OrderPriority, OrderStatus, OrderType };
-
 // آیتم منو برای آشپزخانه
 export interface KitchenMenuItem {
   id: string;

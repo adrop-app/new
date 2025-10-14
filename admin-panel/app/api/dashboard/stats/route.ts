@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
       _count: true,
       where: {
         createdAt: { gte: startDate },
-        status: { in: ['DELIVERED', 'COMPLETED'] }
+        status: { in: ['COMPLETED'] }
       }
     });
 
@@ -101,7 +101,11 @@ export async function GET(request: NextRequest) {
     };
 
     // آمار فروش روزانه (7 روز اخیر)
-    const dailySales = [];
+    const dailySales: Array<{
+      date: string;
+      amount: number;
+      orders: number;
+    }> = [];
     for (let i = 6; i >= 0; i--) {
       const date = new Date();
       date.setDate(date.getDate() - i);
@@ -118,13 +122,13 @@ export async function GET(request: NextRequest) {
             gte: date,
             lt: nextDate
           },
-          status: { in: ['DELIVERED', 'COMPLETED'] }
+          status: { in: ['COMPLETED'] }
         }
       });
       
       dailySales.push({
         date: date.toISOString().split('T')[0],
-        amount: dayStats._sum.totalAmount || 0,
+        amount: dayStats._sum?.totalAmount || 0,
         orders: dayStats._count || 0
       });
     }
@@ -133,7 +137,7 @@ export async function GET(request: NextRequest) {
       success: true,
       data: {
         sales: {
-          total: salesStats._sum.totalAmount || 0,
+          total: salesStats._sum?.totalAmount || 0,
           orders: salesStats._count || 0,
           trend: 'up', // باید محاسبه شود
           growth: 12.5 // درصد رشد

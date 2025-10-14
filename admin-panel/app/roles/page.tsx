@@ -33,6 +33,7 @@ import {
   SettingOutlined,
   InfoCircleOutlined
 } from '@ant-design/icons';
+import Link from 'next/link';
 import { UserRole, Permission, DEFAULT_ROLES, DEFAULT_PERMISSIONS } from '@/types/auth';
 
 const { Option } = Select;
@@ -274,14 +275,24 @@ export default function RolesManagementPage() {
             </p>
           </Col>
           <Col>
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={handleCreateRole}
-              size="large"
-            >
-              نقش جدید
-            </Button>
+            <Space>
+              <Link href="/roles/create">
+                <Button
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  size="large"
+                >
+                  نقش جدید
+                </Button>
+              </Link>
+              <Button
+                icon={<SettingOutlined />}
+                onClick={handleCreateRole}
+                size="large"
+              >
+                ویرایش سریع
+              </Button>
+            </Space>
           </Col>
         </Row>
       </div>

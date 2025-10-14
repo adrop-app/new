@@ -181,8 +181,7 @@ export async function POST(request: NextRequest) {
 
     // بررسی وجود سفارش
     const order = await prisma.order.findUnique({
-      where: { id: data.orderId },
-      include: { customer: true }
+      where: { id: data.orderId }
     });
 
     if (!order) {
@@ -199,29 +198,17 @@ export async function POST(request: NextRequest) {
     const delivery = await prisma.delivery.create({
       data: {
         orderId: data.orderId,
-        customerId: data.customerId,
-        courierId: data.courierId || null,
-        type: data.type || 'DELIVERY',
         status: 'PENDING',
-        pickupAddressId: data.pickupAddressId,
-        deliveryAddressId: data.deliveryAddressId || null,
-        distance: data.distance || null,
-        estimatedTime: data.estimatedTime || null,
-        scheduledAt: data.scheduledAt ? new Date(data.scheduledAt) : null,
+        priority: data.priority || 'NORMAL',
         deliveryFee: parseFloat(data.deliveryFee),
         tip: parseFloat(data.tip || '0'),
-        totalAmount: parseFloat(data.totalAmount || data.deliveryFee),
-        instructions: data.instructions || null,
-        notes: data.notes || null,
-        priority: parseInt(data.priority || '1'),
-        trackingCode: trackingCode
+        customerName: data.customerName,
+        customerPhone: data.customerPhone,
+        deliveryAddress: data.deliveryAddress,
+        notes: data.notes || null
       },
       include: {
-        order: true,
-        customer: true,
-        courier: true,
-        pickupAddress: true,
-        deliveryAddress: true
+        order: true
       }
     });
 
@@ -295,11 +282,7 @@ export async function PUT(request: NextRequest) {
         updatedAt: new Date()
       },
       include: {
-        order: true,
-        customer: true,
-        courier: true,
-        pickupAddress: true,
-        deliveryAddress: true
+        order: true
       }
     });
 

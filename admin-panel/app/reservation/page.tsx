@@ -7,7 +7,6 @@ import {
   Col,
   Form,
   Input,
-  DatePicker,
   Select,
   Button,
   Table,
@@ -53,7 +52,10 @@ import dayjs from "dayjs";
 import moment from "moment-jalaali";
 import type { ColumnsType } from "antd/es/table";
 import type { Dayjs } from "dayjs";
-import PersianCalendar from "@/components/common/AdvancedPersianCalendar";
+import FormCalendar from "@/components/common/A-Calendar/FormCalendar";
+
+// تنظیم moment-jalaali
+moment.loadPersian({ usePersianDigits: false, dialect: 'persian-modern' })
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
@@ -116,6 +118,11 @@ interface AvailabilityResult {
 
 // Helper functions for Persian date with moment-jalaali
 moment.loadPersian({ usePersianDigits: false, dialect: 'persian-modern' });
+
+function getTodayISO(): string {
+  // Use ISO to avoid ambiguous parsing; display remains Persian in the calendar UI
+  return moment().format('YYYY-MM-DD');
+}
 
 function getTodayPersian(): string {
   return moment().format('jYYYY/jMM/jDD');
@@ -266,7 +273,11 @@ const ReservationPageNew: React.FC = () => {
   const handleCheckAvailability = async (date: string, time: string, partySize: number) => {
     setCheckingAvailability(true);
     try {
-      const result = await checkAvailability(date, time, partySize);
+      // Normalize date to Persian if it looks like ISO (YYYY-MM-DD)
+      const normalizedDate = /^\d{4}-\d{2}-\d{2}$/.test(date)
+        ? moment(date, 'YYYY-MM-DD').format('jYYYY/jMM/jDD')
+        : date;
+      const result = await checkAvailability(normalizedDate, time, partySize);
       setAvailability(result);
       message.success(result.message);
     } catch (error: any) {
@@ -291,10 +302,15 @@ const ReservationPageNew: React.FC = () => {
       }
 
       // استفاده از مقادیر کامل فرم
+      // Normalize persianDate if needed
+      const normalizedDate = /^\d{4}-\d{2}-\d{2}$/.test(allFormValues.persianDate || values.persianDate)
+        ? moment(allFormValues.persianDate || values.persianDate, 'YYYY-MM-DD').format('jYYYY/jMM/jDD')
+        : (allFormValues.persianDate || values.persianDate);
+
       const reservationData = {
         customerName: allFormValues.customerName || values.customerName,
         customerPhone: allFormValues.customerPhone || values.customerPhone,
-        persianDate: allFormValues.persianDate || values.persianDate,
+        persianDate: normalizedDate,
         time: allFormValues.time || values.time || "19:00",
         partySize: parseInt(allFormValues.partySize || values.partySize) || 0,
         tableId: selectedTable.id,
@@ -383,18 +399,19 @@ const ReservationPageNew: React.FC = () => {
     }
   };
 
-  // Table columns for reservations
+  // Table columns for reservations - COMPLETELY REWRITTEN
   const reservationColumns: ColumnsType<Reservation> = [
     {
       title: "مشتری",
       dataIndex: "customerName",
       key: "customerName",
+      width: 200,
       render: (text, record) => (
-        <Space>
-          <Avatar icon={<UserOutlined />} />
+        <Space size="small">
+          <Avatar size="small" icon={<UserOutlined />} />
           <div>
-            <div>{text}</div>
-            <Text type="secondary" style={{ fontSize: 12 }}>
+            <div className="font-medium text-sm">{text}</div>
+            <Text type="secondary" className="text-xs">
               {record.customerPhone}
             </Text>
           </div>
@@ -404,36 +421,46 @@ const ReservationPageNew: React.FC = () => {
     {
       title: "تاریخ و زمان",
       key: "datetime",
-      render: (_, record) => (
-        <div>
-          <div>
-            <CalendarOutlined /> {record.persianDate}
+      width: 150,
+      render: (_, record) => {
+        // تبدیل startTime به تاریخ شمسی
+        const startDate = moment(record.startTime);
+        const persianDate = startDate.format('jYYYY/jMM/jDD');
+        const persianTime = startDate.format('HH:mm');
+        
+        return (
+          <div className="text-xs">
+            <div className="mb-1">
+              <CalendarOutlined className="ml-1" /> {persianDate}
+            </div>
+            <div>
+              <ClockCircleOutlined className="ml-1" /> {persianTime}
+            </div>
           </div>
-          <div>
-            <ClockCircleOutlined /> {record.persianTime}
-          </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       title: "میز",
       key: "table",
+      width: 100,
       render: (_, record) => (
-        <div>
-          <div>
-            <TableOutlined /> {record.table.name}
+        <div className="text-xs">
+          <div className="font-medium">
+            <TableOutlined className="ml-1" /> میز {record.table.number}
           </div>
-          <Text type="secondary">{record.table.hall}</Text>
+          <Text type="secondary" className="text-xs">{record.table.location || 'سالن اصلی'}</Text>
         </div>
       ),
     },
     {
-      title: "تعداد نفرات",
+      title: "نفرات",
       dataIndex: "partySize",
       key: "partySize",
+      width: 80,
       render: (size) => (
-        <Tag icon={<TeamOutlined />}>
-          {size} نفر
+        <Tag icon={<TeamOutlined />} color="blue">
+          {size}
         </Tag>
       ),
     },
@@ -441,6 +468,7 @@ const ReservationPageNew: React.FC = () => {
       title: "وضعیت",
       dataIndex: "status",
       key: "status",
+      width: 120,
       render: (status) => (
         <Tag color={getStatusColor(status)}>
           {getStatusText(status)}
@@ -448,10 +476,21 @@ const ReservationPageNew: React.FC = () => {
       ),
     },
     {
+      title: "توضیحات",
+      dataIndex: "notes",
+      key: "notes",
+      width: 240,
+      render: (notes: string | undefined) => (
+        <Text type="secondary" className="text-xs">{notes && notes.trim() ? notes : '-'}</Text>
+      ),
+      ellipsis: true,
+    },
+    {
       title: "عملیات",
       key: "actions",
+      width: 150,
       render: (_, record) => (
-        <Space>
+        <Space size="small" wrap>
           {record.status.toUpperCase() === "PENDING" && (
             <>
               <Button
@@ -479,16 +518,7 @@ const ReservationPageNew: React.FC = () => {
               icon={<TeamOutlined />}
               onClick={() => handleStatusUpdate(record.id, "COMPLETED")}
             >
-              تکمیل شد
-            </Button>
-          )}
-          {(record.status.toUpperCase() === "COMPLETED" || record.status.toUpperCase() === "CANCELLED") && (
-            <Button
-              size="small"
-              icon={<ExclamationCircleOutlined />}
-              onClick={() => handleStatusUpdate(record.id, "NO_SHOW")}
-            >
-              عدم حضور
+              تکمیل
             </Button>
           )}
         </Space>
@@ -497,9 +527,22 @@ const ReservationPageNew: React.FC = () => {
   ];
 
   // Filter reservations by date
-  const todaysReservations = Array.isArray(reservations) ? reservations.filter(
-    (res) => !selectedDate || res.persianDate === selectedDate
-  ) : [];
+  const todaysReservations = Array.isArray(reservations) ? reservations.filter((res) => {
+    if (!selectedDate) return true;
+    
+    // تبدیل startTime به تاریخ شمسی و مقایسه
+    const startDate = moment(res.startTime);
+    const persianDate = startDate.format('jYYYY/jMM/jDD');
+    return persianDate === selectedDate;
+  }) : [];
+
+  // Get today's reservations
+  const todayPersian = moment().format('jYYYY/jMM/jDD');
+  const todaysReservationsOnly = Array.isArray(reservations) ? reservations.filter((res) => {
+    const startDate = moment(res.startTime);
+    const persianDate = startDate.format('jYYYY/jMM/jDD');
+    return persianDate === todayPersian;
+  }) : [];
 
   if (loading) {
     return (
@@ -601,11 +644,7 @@ const ReservationPageNew: React.FC = () => {
                   
                   <Divider style={{ margin: '8px 0' }} />
                   
-                  <div>
-                    <Text type="secondary" style={{ fontSize: '12px' }}>
-                      تاریخ میلادی: {getTodayInfo().gregorianDate}
-                    </Text>
-                  </div>
+                  {/* حذف نمایش تاریخ میلادی برای یکدستی با نمایش شمسی */}
                   
                   <div style={{ 
                     background: '#f0f9ff', 
@@ -651,8 +690,14 @@ const ReservationPageNew: React.FC = () => {
                       for (let i = 0; i < 10; i++) {
                         const day = today.clone().add(i, 'days');
                         const persianDate = day.format('jYYYY/jMM/jDD');
-                        const isToday = i === 0; // فقط روز اول (امروز) هست
-                        const dayReservations = reservations.filter(r => r.persianDate === persianDate);
+                        const isToday = i === 0;
+                        
+                        // فیلتر رزروها بر اساس startTime
+                        const dayReservations = reservations.filter(r => {
+                          const startDate = moment(r.startTime);
+                          const resPersianDate = startDate.format('jYYYY/jMM/jDD');
+                          return resPersianDate === persianDate;
+                        });
                         
                         weekDays.push(
                           <Col span={2.4} key={i} style={{ textAlign: 'center' }}>
@@ -731,7 +776,11 @@ const ReservationPageNew: React.FC = () => {
                           for (let i = 0; i < 7; i++) {
                             const day = startOfWeek.clone().add(i, 'days');
                             const persianDate = day.format('jYYYY/jMM/jDD');
-                            weekReservations += reservations.filter(r => r.persianDate === persianDate).length;
+                            weekReservations += reservations.filter(r => {
+                              const startDate = moment(r.startTime);
+                              const rPersian = startDate.format('jYYYY/jMM/jDD');
+                              return rPersian === persianDate;
+                            }).length;
                           }
                           return weekReservations;
                         })()}
@@ -784,10 +833,35 @@ const ReservationPageNew: React.FC = () => {
 
                   <Table
                     columns={reservationColumns}
-                    dataSource={todaysReservations}
+                    dataSource={todaysReservationsOnly}
                     rowKey="id"
                     pagination={{ pageSize: 10 }}
-                    locale={{ emptyText: "رزروی برای این تاریخ وجود ندارد" }}
+                    locale={{ emptyText: "رزروی برای امروز وجود ندارد" }}
+                    expandable={{
+                      expandedRowRender: (record) => {
+                        const startDate = moment(record.startTime);
+                        const endDate = moment(record.endTime);
+                        const persianDate = startDate.format('jYYYY/jMM/jDD');
+                        const persianStartTime = startDate.format('HH:mm');
+                        const persianEndTime = endDate.format('HH:mm');
+                        
+                        return (
+                          <div className="p-3 bg-blue-50 rounded">
+                            <Row gutter={[12, 8]}>
+                              <Col xs={24} sm={8}>
+                                <Text strong>تاریخ:</Text> <Text>{persianDate}</Text>
+                              </Col>
+                              <Col xs={24} sm={8}>
+                                <Text strong>شروع:</Text> <Text>{persianStartTime}</Text>
+                              </Col>
+                              <Col xs={24} sm={8}>
+                                <Text strong>پایان:</Text> <Text>{persianEndTime}</Text>
+                              </Col>
+                            </Row>
+                          </div>
+                        );
+                      },
+                    }}
                   />
                 </Card>
               )
@@ -818,36 +892,60 @@ const ReservationPageNew: React.FC = () => {
                     columns={reservationColumns}
                     dataSource={allReservations}
                     rowKey="id"
+                    size="small"
                     pagination={{ 
-                      pageSize: 20,
+                      pageSize: 15,
                       showSizeChanger: true,
                       showQuickJumper: true,
-                      showTotal: (total, range) => `${range[0]}-${range[1]} از ${total} رزرو`
+                      showTotal: (total, range) => `${range[0]}-${range[1]} از ${total} رزرو`,
+                      size: "small"
                     }}
                     locale={{ emptyText: "رزروی وجود ندارد" }}
-                    scroll={{ x: 1200 }}
+                    scroll={{ x: 750, y: 400 }}
                     expandable={{
-                      expandedRowRender: (record) => (
-                        <div style={{ margin: 0 }}>
-                          <Row gutter={16}>
-                            <Col span={8}>
-                              <strong>تاریخ رزرو:</strong> {formatPersianDate(record.reservationDate)}
-                            </Col>
-                            <Col span={8}>
-                              <strong>ساعت شروع:</strong> {formatTime(new Date(record.startTime))}
-                            </Col>
-                            <Col span={8}>
-                              <strong>ساعت پایان:</strong> {formatTime(new Date(record.endTime))}
-                            </Col>
-                          </Row>
-                          {record.notes && (
-                            <div style={{ marginTop: 8 }}>
-                              <strong>یادداشت:</strong> {record.notes}
-                            </div>
-                          )}
-                        </div>
-                      ),
-                      rowExpandable: (record) => !!(record.notes || record.startTime || record.endTime),
+                      expandedRowRender: (record) => {
+                        // تبدیل startTime و endTime به شمسی
+                        const startDate = moment(record.startTime);
+                        const endDate = moment(record.endTime);
+                        const persianDate = startDate.format('jYYYY/jMM/jDD');
+                        const persianStartTime = startDate.format('HH:mm');
+                        const persianEndTime = endDate.format('HH:mm');
+                        
+                        return (
+                          <div className="p-4 bg-gray-50 rounded-lg">
+                            <Row gutter={[16, 12]}>
+                              <Col xs={24} sm={6}>
+                                <Text strong className="text-blue-600">تاریخ:</Text>
+                                <br />
+                                <Text>{persianDate}</Text>
+                              </Col>
+                              <Col xs={24} sm={6}>
+                                <Text strong className="text-green-600">زمان شروع:</Text>
+                                <br />
+                                <Text>{persianStartTime}</Text>
+                              </Col>
+                              <Col xs={24} sm={6}>
+                                <Text strong className="text-orange-600">زمان پایان:</Text>
+                                <br />
+                                <Text>{persianEndTime}</Text>
+                              </Col>
+                              <Col xs={24} sm={6}>
+                                <Text strong className="text-purple-600">ایمیل:</Text>
+                                <br />
+                                <Text>{record.customerEmail || 'ثبت نشده'}</Text>
+                              </Col>
+                              {record.notes && (
+                                <Col xs={24}>
+                                  <Text strong className="text-red-600">یادداشت:</Text>
+                                  <br />
+                                  <Text>{record.notes}</Text>
+                                </Col>
+                              )}
+                            </Row>
+                          </div>
+                        );
+                      },
+                      rowExpandable: (record) => !!(record.notes || record.customerEmail || record.startTime),
                     }}
                   />
                 </Card>
@@ -954,6 +1052,8 @@ const ReservationPageNew: React.FC = () => {
         <Modal
           title="رزرو جدید میز"
           open={modalVisible}
+          destroyOnClose
+          getContainer={false}
           onCancel={() => {
             setModalVisible(false);
             setCurrentStep(0);
@@ -976,7 +1076,7 @@ const ReservationPageNew: React.FC = () => {
             layout="vertical"
             onFinish={onFinish}
             initialValues={{
-              persianDate: getTodayPersian(),
+              persianDate: getTodayISO(),
               time: "19:00",
               partySize: 2,
             }}
@@ -1024,8 +1124,6 @@ const ReservationPageNew: React.FC = () => {
                   message={
                     <div style={{ textAlign: 'center' }}>
                       <strong>📅 امروز: {getTodayInfo().dayName} {getTodayInfo().persianDate}</strong>
-                      <br />
-                      <small style={{ color: '#666' }}>({getTodayInfo().gregorianDate})</small>
                     </div>
                   }
                   type="info"
@@ -1040,11 +1138,11 @@ const ReservationPageNew: React.FC = () => {
                       name="persianDate"
                       rules={[{ required: true, message: "تاریخ را وارد کنید" }]}
                     >
-                      <PersianCalendar 
+                      <FormCalendar
+                        language="fa"
                         placeholder="انتخاب تاریخ رزرو"
-                        onChange={(date: string) => {
-                          form.setFieldsValue({ persianDate: date });
-                        }}
+                        showAsInput={true}
+                        className="w-full"
                       />
                     </Form.Item>
                   </Col>

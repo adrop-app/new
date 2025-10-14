@@ -128,7 +128,7 @@ export async function POST(request: NextRequest) {
       phone, 
       dateOfBirth, 
       gender, 
-      tier = 'Bronze', 
+  tier = 'Bronze', 
       status = 'Active',
       avatar,
       tags = [],
@@ -160,6 +160,39 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // تعیین سطح وفاداری مناسب: اگر tier یک id از LoyaltyTier باشد، نام آن را در فیلد مشتری ذخیره کن
+    let resolvedTierName: string = typeof tier === 'string' ? tier : 'Bronze';
+    let resolvedTierId: string | null = null;
+    try {
+      const foundTierById = await prisma.loyaltyTier.findUnique({ where: { id: tier } as any });
+      if (foundTierById) {
+        resolvedTierName = foundTierById.name;
+        resolvedTierId = foundTierById.id;
+      } else {
+        // اگر ورودی نام سطح بود، همان را نگه دار و سعی کن id معادل را بیابی
+        const foundTierByName = await prisma.loyaltyTier.findFirst({ where: { name: tier as string } });
+        if (foundTierByName) {
+          resolvedTierName = foundTierByName.name;
+          resolvedTierId = foundTierByName.id;
+        }
+      }
+    } catch (e) {
+      // اگر جدول tiers خالی بود، در ادامه سطح پیش‌فرض را انتخاب می‌کنیم
+    }
+
+    // اگر هنوز id سطح مشخص نشد، پایین‌ترین سطح فعال را انتخاب کن
+    if (!resolvedTierId) {
+      const defaultTier = await prisma.loyaltyTier.findFirst({
+        where: { isActive: true },
+        orderBy: { minPoints: 'asc' }
+      });
+      if (defaultTier) {
+        resolvedTierId = defaultTier.id;
+        // اگر کاربر مقدار tier را به صورت نام وارد کرده، نام همسو با دیتابیس را ذخیره کنیم
+        resolvedTierName = defaultTier.name;
+      }
+    }
+
     // ایجاد مشتری در دیتابیس
     const newCustomer = await prisma.customer.create({
       data: {
@@ -169,7 +202,7 @@ export async function POST(request: NextRequest) {
         avatar,
         dateOfBirth: dateOfBirth ? String(dateOfBirth) : null, // تبدیل به string
         gender,
-        tier,
+        tier: resolvedTierName,
         status,
         // ایجاد برچسب‌ها
         tags: {
@@ -218,6 +251,34 @@ export async function POST(request: NextRequest) {
         stats: true,
       },
     });
+
+    // ایجاد عضویت در باشگاه مشتریان به صورت خودکار
+    try {
+      // اگر tierId موجود نیست، مجدداً سعی کن حداقل سطح فعال را بیابی
+      let finalTierId = resolvedTierId;
+      if (!finalTierId) {
+        const defaultTier = await prisma.loyaltyTier.findFirst({
+          where: { isActive: true },
+          orderBy: { minPoints: 'asc' }
+        });
+        finalTierId = defaultTier?.id || null;
+      }
+
+      // فقط در صورتی که سطحی موجود بود و قبلاً عضو نبود
+      if (finalTierId) {
+        await prisma.loyaltyMember.create({
+          data: {
+            customerId: newCustomer.id,
+            tierId: finalTierId,
+            currentPoints: loyaltyPoints || 0,
+            totalEarnedPoints: loyaltyPoints || 0,
+            isActive: true
+          }
+        });
+      }
+    } catch (e) {
+      console.warn('⚠️ Failed to auto-create loyalty member for customer', e);
+    }
 
     // تبدیل tags به array از strings
     const customerWithTags = {

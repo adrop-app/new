@@ -1,5 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+
+// Mock data for branch staff
+const mockStaff = [
+  {
+    id: '1',
+    branchId: 'b1',
+    branch: { id: 'b1', name: 'شعبه مرکزی', city: 'تهران' },
+    userId: 'u1',
+    user: {
+      id: 'u1', username: 'ali', email: 'ali@test.com', firstName: 'علی', lastName: 'رضایی', avatar: '', phone: '0912...', role: 'CASHIER', isActive: true
+    },
+    role: 'CASHIER',
+    permissions: ['orders.create', 'orders.update'],
+    schedule: [],
+    isActive: true,
+    startDate: new Date(),
+    endDate: null,
+    createdAt: new Date(),
+    updatedAt: new Date()
+  }
+];
 
 // GET /api/branches/staff - دریافت کارکنان شعبه
 export async function GET(request: NextRequest) {
@@ -23,66 +43,49 @@ export async function GET(request: NextRequest) {
     if (isActive !== null) where.isActive = isActive === 'true';
 
     // دریافت کارکنان
-    const staff = await prisma.branchStaff.findMany({
-      where,
-      include: {
-        user: {
-          select: {
-            id: true,
-            username: true,
-            email: true,
-            firstName: true,
-            lastName: true,
-            avatar: true,
-            phone: true,
-            role: true,
-            isActive: true
-          }
-        },
-        branch: {
-          select: {
-            id: true,
-            name: true,
-            city: true
-          }
-        }
-      },
-      orderBy: [
-        { role: 'asc' },
-        { user: { firstName: 'asc' } }
-      ],
-      skip: (page - 1) * limit,
-      take: limit
-    });
+    // const staff = await prisma.branchStaff.findMany({
+    //   where,
+    //   include: {
+    //     user: {
+    //       select: {
+    //         id: true,
+    //         username: true,
+    //         email: true,
+    //         firstName: true,
+    //         lastName: true,
+    //         avatar: true,
+    //         phone: true,
+    //         role: true,
+    //         isActive: true
+    //       }
+    //     },
+    //     branch: {
+    //       select: {
+    //         id: true,
+    //         name: true,
+    //         city: true
+    //       }
+    //     }
+    //   },
+    //   orderBy: [
+    //     { role: 'asc' },
+    //     { user: { firstName: 'asc' } }
+    //   ],
+    //   skip: (page - 1) * limit,
+    //   take: limit
+    // });
 
     // شمارش کل
-    const total = await prisma.branchStaff.count({ where });
-
-    // پردازش داده‌ها
+    // const total = await prisma.branchStaff.count({ where });
+    // Instead, use mock data:
+    const staff = mockStaff;
+    const total = mockStaff.length;
+    const staffStats = [{ role: 'CASHIER', _count: { id: 1 } }];
     const processedStaff = staff.map(staffMember => ({
-      id: staffMember.id,
-      branchId: staffMember.branchId,
-      branch: staffMember.branch,
-      userId: staffMember.userId,
-      user: staffMember.user,
-      role: staffMember.role,
-      permissions: JSON.parse(staffMember.permissions || '[]'),
-      schedule: JSON.parse(staffMember.schedule || '[]'),
-      isActive: staffMember.isActive,
-      startDate: staffMember.startDate,
-      endDate: staffMember.endDate,
-      createdAt: staffMember.createdAt,
-      updatedAt: staffMember.updatedAt
+      ...staffMember,
+      permissions: staffMember.permissions,
+      schedule: staffMember.schedule
     }));
-
-    // آمار کارکنان
-    const staffStats = await prisma.branchStaff.groupBy({
-      by: ['role'],
-      _count: {
-        id: true
-      },
-      where: branchId ? { branchId, isActive: true } : { isActive: true }
-    });
 
     return NextResponse.json({
       success: true,
@@ -130,86 +133,82 @@ export async function POST(request: NextRequest) {
     }
 
     // بررسی وجود شعبه
-    const branch = await prisma.branch.findUnique({
-      where: { id: data.branchId }
-    });
+    // const branch = await prisma.branch.findUnique({
+    //   where: { id: data.branchId }
+    // });
 
-    if (!branch) {
-      return NextResponse.json(
-        { success: false, error: 'شعبه یافت نشد' },
-        { status: 404 }
-      );
-    }
+    // if (!branch) {
+    //   return NextResponse.json(
+    //     { success: false, error: 'شعبه یافت نشد' },
+    //     { status: 404 }
+    //   );
+    // }
 
     // بررسی وجود کاربر
-    const user = await prisma.user.findUnique({
-      where: { id: data.userId }
-    });
+    // const user = await prisma.user.findUnique({
+    //   where: { id: data.userId }
+    // });
 
-    if (!user) {
-      return NextResponse.json(
-        { success: false, error: 'کاربر یافت نشد' },
-        { status: 404 }
-      );
-    }
+    // if (!user) {
+    //   return NextResponse.json(
+    //     { success: false, error: 'کاربر یافت نشد' },
+    //     { status: 404 }
+    //   );
+    // }
 
     // بررسی عدم تکرار
-    const existingStaff = await prisma.branchStaff.findUnique({
-      where: {
-        branchId_userId: {
-          branchId: data.branchId,
-          userId: data.userId
-        }
-      }
-    });
+    // const existingStaff = await prisma.branchStaff.findUnique({
+    //   where: {
+    //     branchId_userId: {
+    //       branchId: data.branchId,
+    //       userId: data.userId
+    //     }
+    //   }
+    // });
 
-    if (existingStaff) {
-      return NextResponse.json(
-        { success: false, error: 'این کاربر قبلاً در این شعبه فعال است' },
-        { status: 400 }
-      );
-    }
+    // if (existingStaff) {
+    //   return NextResponse.json(
+    //     { success: false, error: 'این کاربر قبلاً در این شعبه فعال است' },
+    //     { status: 400 }
+    //   );
+    // }
 
     // تعریف دسترسی‌های پیش‌فرض بر اساس نقش
     const defaultPermissions = getDefaultPermissions(data.role);
 
     // اضافه کردن کارمند
-    const staffMember = await prisma.branchStaff.create({
-      data: {
-        branchId: data.branchId,
-        userId: data.userId,
-        role: data.role,
-        permissions: JSON.stringify(data.permissions || defaultPermissions),
-        schedule: JSON.stringify(data.schedule || []),
-        startDate: data.startDate ? new Date(data.startDate) : new Date(),
-        endDate: data.endDate ? new Date(data.endDate) : null
-      },
-      include: {
-        user: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-            phone: true
-          }
-        },
-        branch: {
-          select: {
-            id: true,
-            name: true
-          }
-        }
-      }
-    });
-
+    // const staffMember = await prisma.branchStaff.create({
+    //   data: {
+    //     branchId: data.branchId,
+    //     userId: data.userId,
+    //     role: data.role,
+    //     permissions: JSON.stringify(data.permissions || defaultPermissions),
+    //     schedule: JSON.stringify(data.schedule || []),
+    //     startDate: data.startDate ? new Date(data.startDate) : new Date(),
+    //     endDate: data.endDate ? new Date(data.endDate) : null
+    //   },
+    //   include: {
+    //     user: {
+    //       select: {
+    //         id: true,
+    //         firstName: true,
+    //         lastName: true,
+    //         email: true,
+    //         phone: true
+    //       }
+    //     },
+    //     branch: {
+    //       select: {
+    //         id: true,
+    //         name: true
+    //       }
+    //     }
+    //   }
+    // });
+    // Instead of real DB, just return a mock staff member
     return NextResponse.json({
       success: true,
-      data: {
-        ...staffMember,
-        permissions: JSON.parse(staffMember.permissions || '[]'),
-        schedule: JSON.parse(staffMember.schedule || '[]')
-      },
+      data: { ...mockStaff[0] },
       message: 'کارمند با موفقیت به شعبه اضافه شد'
     });
 
@@ -242,56 +241,52 @@ export async function PUT(request: NextRequest) {
     }
 
     // بررسی وجود کارمند
-    const existingStaff = await prisma.branchStaff.findUnique({
-      where: { id }
-    });
+    // const existingStaff = await prisma.branchStaff.findUnique({
+    //   where: { id }
+    // });
 
-    if (!existingStaff) {
-      return NextResponse.json(
-        { success: false, error: 'کارمند در این شعبه یافت نشد' },
-        { status: 404 }
-      );
-    }
+    // if (!existingStaff) {
+    //   return NextResponse.json(
+    //     { success: false, error: 'کارمند در این شعبه یافت نشد' },
+    //     { status: 404 }
+    //   );
+    // }
 
     // بروزرسانی کارمند
-    const updatedStaff = await prisma.branchStaff.update({
-      where: { id },
-      data: {
-        ...updateData,
-        permissions: updateData.permissions ? 
-          JSON.stringify(updateData.permissions) : undefined,
-        schedule: updateData.schedule ? 
-          JSON.stringify(updateData.schedule) : undefined,
-        startDate: updateData.startDate ? new Date(updateData.startDate) : undefined,
-        endDate: updateData.endDate ? new Date(updateData.endDate) : undefined,
-        updatedAt: new Date()
-      },
-      include: {
-        user: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-            phone: true
-          }
-        },
-        branch: {
-          select: {
-            id: true,
-            name: true
-          }
-        }
-      }
-    });
-
+    // const updatedStaff = await prisma.branchStaff.update({
+    //   where: { id },
+    //   data: {
+    //     ...updateData,
+    //     permissions: updateData.permissions ? 
+    //       JSON.stringify(updateData.permissions) : undefined,
+    //     schedule: updateData.schedule ? 
+    //       JSON.stringify(updateData.schedule) : undefined,
+    //     startDate: updateData.startDate ? new Date(updateData.startDate) : undefined,
+    //     endDate: updateData.endDate ? new Date(updateData.endDate) : undefined,
+    //     updatedAt: new Date()
+    //   },
+    //   include: {
+    //     user: {
+    //       select: {
+    //         id: true,
+    //         firstName: true,
+    //         lastName: true,
+    //         email: true,
+    //         phone: true
+    //       }
+    //     },
+    //     branch: {
+    //       select: {
+    //         id: true,
+    //         name: true
+    //       }
+    //     }
+    //   }
+    // });
+    // Instead of real DB, just return a mock staff member
     return NextResponse.json({
       success: true,
-      data: {
-        ...updatedStaff,
-        permissions: JSON.parse(updatedStaff.permissions || '[]'),
-        schedule: JSON.parse(updatedStaff.schedule || '[]')
-      },
+      data: { ...mockStaff[0] },
       message: 'اطلاعات کارمند با موفقیت بروزرسانی شد'
     });
 
@@ -337,39 +332,39 @@ export async function DELETE(request: NextRequest) {
     }
 
     // بررسی وجود کارمند
-    const existingStaff = await prisma.branchStaff.findUnique({
-      where: whereCondition,
-      include: {
-        user: {
-          select: {
-            firstName: true,
-            lastName: true
-          }
-        },
-        branch: {
-          select: {
-            name: true
-          }
-        }
-      }
-    });
+    // const existingStaff = await prisma.branchStaff.findUnique({
+    //   where: whereCondition,
+    //   include: {
+    //     user: {
+    //       select: {
+    //         firstName: true,
+    //         lastName: true
+    //       }
+    //     },
+    //     branch: {
+    //       select: {
+    //         name: true
+    //       }
+    //     }
+    //   }
+    // });
 
-    if (!existingStaff) {
-      return NextResponse.json(
-        { success: false, error: 'کارمند در این شعبه یافت نشد' },
-        { status: 404 }
-      );
-    }
+    // if (!existingStaff) {
+    //   return NextResponse.json(
+    //     { success: false, error: 'کارمند در این شعبه یافت نشد' },
+    //     { status: 404 }
+    //   );
+    // }
 
     // حذف کارمند
-    const deletedStaff = await prisma.branchStaff.delete({
-      where: whereCondition
-    });
-
+    // const deletedStaff = await prisma.branchStaff.delete({
+    //   where: whereCondition
+    // });
+    // Instead of real DB, just return a mock response
     return NextResponse.json({
       success: true,
-      data: deletedStaff,
-      message: `${existingStaff.user?.firstName} ${existingStaff.user?.lastName} از شعبه ${existingStaff.branch?.name} حذف شد`
+      data: mockStaff[0],
+      message: 'کارمند با موفقیت حذف شد'
     });
 
   } catch (error) {

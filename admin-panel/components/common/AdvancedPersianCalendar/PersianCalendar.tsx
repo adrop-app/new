@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import moment from 'moment-jalaali';
 import { toPersianDigit } from './helper';
-import './new-calendar.css';
+import './calendar.css';
 
 moment.loadPersian();
 
@@ -160,13 +160,33 @@ const PersianCalendar: React.FC<PersianCalendarProps> = ({
 
   // Month and year selection
   const handleMonthSelect = (monthIndex: number) => {
+    console.log('Month selected:', monthIndex, persianMonths[monthIndex]);
     setCurrentDate(prev => prev.clone().jMonth(monthIndex));
     setShowMonthSelector(false);
   };
 
   const handleYearSelect = (year: number) => {
+    console.log('Year selected:', year);
     setCurrentDate(prev => prev.clone().jYear(year));
     setShowYearSelector(false);
+  };
+
+  // Toggle month selector
+  const toggleMonthSelector = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    console.log('Toggling month selector, current state:', showMonthSelector);
+    setShowMonthSelector(!showMonthSelector);
+    setShowYearSelector(false);
+  };
+
+  // Toggle year selector
+  const toggleYearSelector = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    console.log('Toggling year selector, current state:', showYearSelector);
+    setShowYearSelector(!showYearSelector);
+    setShowMonthSelector(false);
   };
 
   // Generate years
@@ -373,10 +393,7 @@ const PersianCalendar: React.FC<PersianCalendarProps> = ({
         <div className="year-section">
           <button onClick={goToPreviousYear} className="nav-btn">-</button>
           <button 
-            onClick={() => {
-              setShowYearSelector(!showYearSelector);
-              setShowMonthSelector(false);
-            }}
+            onClick={toggleYearSelector}
             className="year-month-btn"
           >
             {toPersianDigit(currentDate.jYear().toString())}
@@ -387,10 +404,7 @@ const PersianCalendar: React.FC<PersianCalendarProps> = ({
         <div className="month-section">
           <button onClick={goToPreviousMonth} className="nav-btn">-</button>
           <button 
-            onClick={() => {
-              setShowMonthSelector(!showMonthSelector);
-              setShowYearSelector(false);
-            }}
+            onClick={toggleMonthSelector}
             className="year-month-btn"
           >
             {persianMonths[currentDate.jMonth()]}

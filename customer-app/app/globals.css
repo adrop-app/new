@@ -1,0 +1,487 @@
+@import '../styles/modern-design.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Import Professional Design System */
+@import '../styles/modern-design.css';
+@import '../styles/responsive.css';
+@import '../styles/quick-actions-responsive.css';
+@import '../components/A-Calendar/calendar-styles.css';
+
+/* Modern Restaurant App Design System */
+:root {
+  /* Primary Brand Colors */
+  --primary-500: #FF6B35;     /* Vibrant Orange - Main brand */
+  --primary-400: #FF8055;     /* Lighter Orange */
+  --primary-600: #E85A2B;     /* Darker Orange */
+  --primary-700: #CC4E1F;     /* Deep Orange */
+  
+  /* Secondary Colors */
+  --secondary-500: #1C1C1E;   /* Rich Black */
+  --secondary-400: #2C2C2E;   /* Dark Gray */
+  --secondary-300: #48484A;   /* Medium Gray */
+  --secondary-200: #8E8E93;   /* Light Gray */
+  --secondary-100: #F2F2F7;   /* Very Light Gray */
+  
+  /* Accent Colors */
+  --accent-green: #34C759;    /* Success Green */
+  --accent-blue: #007AFF;     /* Info Blue */
+  --accent-red: #FF3B30;      /* Error Red */
+  --accent-yellow: #FFCC02;   /* Warning Yellow */
+  
+  /* Background & Surface */
+  --bg-primary: #FFFFFF;      /* White */
+  --bg-secondary: #F8F9FA;    /* Off-White */
+  --bg-tertiary: #F2F2F7;     /* Light Gray */
+  --surface: #FFFFFF;         /* Card Surface */
+  --surface-elevated: #FFFFFF; /* Elevated Surface */
+  
+  /* Text Colors */
+  --text-primary: #1C1C1E;    /* Primary Text */
+  --text-secondary: #8E8E93;  /* Secondary Text */
+  --text-tertiary: #C7C7CC;   /* Tertiary Text */
+  --text-inverse: #FFFFFF;    /* White Text */
+  
+  /* Shadows */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.1);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.15);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.2);
+  --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.25);
+  
+  /* Border Radius */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 50%;
+  
+  /* Spacing System */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+}
+
+html, body { 
+  padding: 0; 
+  margin: 0; 
+  background: var(--bg-secondary);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'IRANSans', 'Roboto', sans-serif;
+  color: var(--text-primary);
+  line-height: 1.6;
+}
+
+/* Global box-sizing and overflow guard */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { width: 100%; overflow-x: hidden; }
+
+/* Unified centered container for all pages and header */
+.app-shell {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto; /* RTL/LTR aware centering */
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+/* Header layout helpers */
+.header-bar { display: flex; align-items: center; }
+.nav-left, .nav-right { width: 120px; display: flex; align-items: center; gap: 8px; }
+.nav-left { justify-content: flex-start; }
+.nav-right { justify-content: flex-end; }
+.nav-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; }
+
+@media (max-width: 420px) {
+  .nav-center h4 + div { display: none; } /* Hide subtitle on extra small */
+  .nav-left, .nav-right { width: 96px; }
+}
+
+/* Respect notches and safe areas on iOS/Android */
+@supports (padding: max(0px)) {
+  .app-shell {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+}
+
+* { 
+  box-sizing: border-box; 
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Enhanced Typography */
+.typography-display {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.typography-title-large {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.typography-title-medium {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.typography-body-large {
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.typography-body-medium {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.typography-caption {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+/* Modern Button System */
+.btn-primary {
+  background: linear-gradient(135deg, var(--primary-500) 0%, var(--primary-600) 100%);
+  border: none;
+  color: var(--text-inverse);
+  font-weight: 600;
+  border-radius: var(--radius-md);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+  background: linear-gradient(135deg, var(--primary-400) 0%, var(--primary-500) 100%);
+}
+
+.btn-secondary {
+  background: var(--surface);
+  border: 1px solid var(--secondary-200);
+  color: var(--text-primary);
+  font-weight: 500;
+  border-radius: var(--radius-md);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-secondary:hover {
+  border-color: var(--primary-500);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Modern Card Design */
+.card-modern {
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--secondary-100);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+}
+
+.card-modern:hover {
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+  border-color: var(--primary-200);
+}
+
+.card-elevated {
+  box-shadow: var(--shadow-lg);
+  border: none;
+}
+
+/* Responsive Grid System */
+.grid-responsive {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+@media (max-width: 640px) {
+  .grid-responsive {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+}
+
+@media (min-width: 641px) and (max-width: 1024px) {
+  .grid-responsive {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1025px) {
+  .grid-responsive {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* Enhanced Mobile Experience */
+@media (max-width: 768px) {
+  .ant-layout-content {
+    padding: var(--space-3) !important;
+  }
+  
+  .ant-card {
+    margin-bottom: var(--space-3) !important;
+    border-radius: var(--radius-lg) !important;
+    box-shadow: var(--shadow-sm) !important;
+  }
+  
+  .ant-card-body {
+    padding: var(--space-4) !important;
+  }
+  
+  .ant-btn {
+    height: 44px !important;
+    padding: 0 var(--space-4) !important;
+    font-size: 16px !important;
+    border-radius: var(--radius-md) !important;
+    font-weight: 500 !important;
+  }
+  
+  .ant-input, .ant-select-selector {
+    min-height: 44px !important;
+    border-radius: var(--radius-md) !important;
+  }
+}
+
+/* Premium Food Card Design */
+.food-card {
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1px solid var(--secondary-100);
+  position: relative;
+}
+
+.food-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-lg);
+}
+
+.food-card-image {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.food-card:hover .food-card-image {
+  transform: scale(1.05);
+}
+
+.food-card-content {
+  padding: var(--space-4);
+}
+
+.food-card-badge {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  background: rgba(255, 107, 53, 0.9);
+  color: white;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+}
+
+/* Enhanced Bottom Navigation */
+.bottom-nav-modern {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border-top: 1px solid var(--secondary-100);
+  padding: var(--space-2) 0;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+}
+
+.bottom-nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-2);
+  text-decoration: none;
+  color: var(--text-secondary);
+  transition: all 0.2s ease;
+  border-radius: var(--radius-md);
+  min-width: 64px;
+}
+
+.bottom-nav-item.active {
+  color: var(--primary-500);
+  background: rgba(255, 107, 53, 0.1);
+}
+
+.bottom-nav-item:hover {
+  color: var(--primary-500);
+  background: rgba(255, 107, 53, 0.05);
+}
+
+/* Modern Floating Action Button */
+.fab-modern {
+  position: fixed;
+  bottom: 88px;
+  right: var(--space-4);
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(135deg, var(--primary-500) 0%, var(--primary-600) 100%);
+  box-shadow: var(--shadow-lg);
+  border: none;
+  color: white;
+  font-size: 24px;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 999;
+}
+
+.fab-modern:hover {
+  transform: scale(1.1);
+  box-shadow: var(--shadow-xl);
+}
+
+.fab-modern:active {
+  transform: scale(0.95);
+}
+
+/* Chat Interface Enhancement */
+.chat-container-modern {
+  background: var(--bg-secondary);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  overflow: hidden;
+}
+
+.chat-message-user {
+  background: linear-gradient(135deg, var(--primary-500) 0%, var(--primary-600) 100%);
+  color: white;
+  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-sm) var(--radius-lg);
+  padding: var(--space-3) var(--space-4);
+  margin-left: var(--space-8);
+  box-shadow: var(--shadow-sm);
+}
+
+.chat-message-bot {
+  background: var(--surface);
+  color: var(--text-primary);
+  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) var(--radius-sm);
+  padding: var(--space-3) var(--space-4);
+  margin-right: var(--space-8);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--secondary-100);
+}
+
+/* Loading and Skeleton Improvements */
+.skeleton-modern {
+  background: linear-gradient(90deg, var(--secondary-100) 0%, var(--secondary-200) 50%, var(--secondary-100) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: var(--radius-md);
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* Smooth Animations */
+.animate-fade-in {
+  animation: fadeIn 0.3s ease-out;
+}
+
+.animate-slide-up {
+  animation: slideUp 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { 
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to { 
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Price Display Enhancement */
+.price-modern {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'IRANSans', monospace;
+  font-weight: 700;
+  color: var(--primary-500);
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+
+.price-small {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Status Badges */
+.badge-success {
+  background: var(--accent-green);
+  color: white;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.badge-warning {
+  background: var(--accent-yellow);
+  color: var(--secondary-500);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.badge-info {
+  background: var(--accent-blue);
+  color: white;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Reserve space for bottom nav on mobile */
+@supports (padding: max(0px)) {
+  body { 
+    padding-bottom: max(env(safe-area-inset-bottom), 80px); 
+  }
+}

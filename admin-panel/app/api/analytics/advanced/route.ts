@@ -46,7 +46,13 @@ function generateRevenueAnalytics(period: string) {
   const now = new Date()
   const days = period === 'hour' ? 24 : 30
   
-  const data = []
+  const data: Array<{
+    period: string;
+    revenue: number;
+    orders: number;
+    avgOrderValue: number;
+    growth: number;
+  }> = []
   for (let i = days - 1; i >= 0; i--) {
     const date = new Date(now)
     if (period === 'hour') {

@@ -88,6 +88,10 @@ export async function DELETE(req: NextRequest) {
   const type = searchParams.get('type');
   const id = searchParams.get('id');
 
+  if (!id) {
+    return NextResponse.json({ error: 'شناسه الزامی است' }, { status: 400 });
+  }
+
   switch (type) {
     case 'segment':
       const segDel = crm.deleteSegment(id);

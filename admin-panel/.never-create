@@ -34,6 +34,28 @@ components/kitchen/KitchenStatsCards.tsx
 components/kitchen/KitchenTicketCard.tsx
 components/**/CreateCustomerForm-new.tsx
 
+# Team Management - Forbidden duplicates
+app/team-management/page-simple.tsx
+app/team-management/page-simple.ts
+app/team-management/page-simple.js
+app/team-management/page-simple.jsx
+
+# App directory forbidden files
+app/_document.tsx
+app/_document.ts
+app/_app.tsx
+app/_app.ts
+
+# Duplicate component files
+components/customers/CreateCustomerFormNew.tsx
+components/customers/CreateCustomerFormNew.ts
+components/**/CreateCustomerForm-new.tsx
+components/**/CreateCustomerForm-backup.tsx
+
+# Test files in root
+test-api.html
+test-*.html
+
 # Hook files
 hooks/useSecurity-new.ts
 hooks/*-new.ts

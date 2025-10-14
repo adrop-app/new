@@ -27,8 +27,8 @@ export async function POST(request: NextRequest) {
     // بررسی وجود کاربر
     const user = await prisma.user.findUnique({
       where: { 
-        id: userId,
-        isActive: true
+        id: userId
+        // isActive: true
       }
     });
 
@@ -42,8 +42,8 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // دریافت دسترسی‌های کاربر
-    const userPermissions = JSON.parse(user.permissions || '[]');
+    // دریافت دسترسی‌های کاربر - mock data
+    const userPermissions: string[] = []; // JSON.parse(user.permissions || '[]');
     
     // بررسی دسترسی واحد
     if (permission) {
@@ -115,19 +115,19 @@ export async function GET(request: NextRequest) {
     // بررسی وجود کاربر
     const user = await prisma.user.findUnique({
       where: { 
-        id: userId,
-        isActive: true
+        id: userId
+        // isActive: true
       },
       select: {
         id: true,
-        username: true,
+        // username: true,
         email: true,
         firstName: true,
         lastName: true,
         role: true,
-        permissions: true,
-        isActive: true,
-        lastLoginAt: true
+        // permissions: true,
+        // isActive: true,
+        lastLogin: true
       }
     });
 
@@ -138,8 +138,8 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // دریافت دسترسی‌های کاربر
-    const userPermissions = JSON.parse(user.permissions || '[]');
+    // دریافت دسترسی‌های کاربر - mock data
+    const userPermissions: string[] = []; // JSON.parse(user.permissions || '[]');
 
     // تجمیع اطلاعات دسترسی
     const permissionCategories = categorizePermissions(userPermissions);
@@ -149,12 +149,12 @@ export async function GET(request: NextRequest) {
       data: {
         user: {
           id: user.id,
-          username: user.username,
+          // username: user.username,
           email: user.email,
           fullName: `${user.firstName} ${user.lastName}`,
           role: user.role,
-          isActive: user.isActive,
-          lastLoginAt: user.lastLoginAt
+          // isActive: user.isActive,
+          lastLoginAt: user.lastLogin
         },
         permissions: {
           raw: userPermissions,

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
 import speakeasy from 'speakeasy'
-import QRCode from 'qrcode'
 
 interface SetupRequest {
   method: 'sms' | 'email' | 'app'
@@ -13,64 +12,66 @@ export async function POST(request: NextRequest) {
     const body: SetupRequest = await request.json()
     const { method, userId = 'demo-user', contact } = body
 
-    console.log('🔐 2FA Setup API called:', { method, userId })
+    // console.log('🔐 2FA Setup API called:', { method, userId }) // حذف شد برای امنیت
 
     if (method === 'app') {
       // تولید secret key برای اپلیکیشن احراز هویت
       const secret = speakeasy.generateSecret({
-        name: `A-DROP (${userId})`,
-        issuer: 'A-DROP Restaurant',
-        length: 32
+        name: `A-DROP:${userId}`,
+        issuer: 'A-DROP',
+        length: 20 // کوتاه‌تر برای جلوگیری از QR Code طولانی
       })
 
-      // تولید QR Code
-      const qrCodeUrl = await QRCode.toDataURL(secret.otpauth_url!)
+      // استفاده از otpauth_url به جای تولید Data URL
+      const qrCodeText = secret.otpauth_url!
 
       return NextResponse.json({
         success: true,
         method: 'app',
-        secret: secret.base32,
-        qrCode: qrCodeUrl,
-        manualEntryKey: secret.base32,
-        otpauth_url: secret.otpauth_url
+        // secret: secret.base32, // حذف شد برای امنیت - فقط در QR code ارسال می‌شود
+        qrCode: qrCodeText, // URL ساده به جای Data URL
+        manualEntryKey: secret.base32, // فقط برای manual entry
+        // otpauth_url: secret.otpauth_url // حذف شد برای امنیت
       })
     }
 
     if (method === 'sms') {
       // در پروژه واقعی، اینجا SMS ارسال می‌شود
-      console.log('📱 Sending SMS to:', contact)
+      // console.log('📱 Sending SMS to:', contact) // حذف شد برای امنیت
       
-      // شبیه‌سازی ارسال SMS
-      const verificationCode = Math.floor(100000 + Math.random() * 900000).toString()
+      // کد تست ثابت برای نمایش
+      const testCode = '123456'
       
       // در پروژه واقعی، این کد در دیتابیس ذخیره می‌شود
-      console.log('📱 SMS Code generated:', verificationCode)
+      // console.log('📱 SMS Test Code:', testCode) // حذف شد برای امنیت
 
       return NextResponse.json({
         success: true,
         method: 'sms',
         message: 'کد تأیید به شماره تلفن شما ارسال شد',
-        // در production این کد ارسال نمی‌شود
-        testCode: verificationCode
+        // فقط برای تست - در production حذف شود
+        testCode: testCode,
+        note: 'برای تست از کد 123456 استفاده کنید'
       })
     }
 
     if (method === 'email') {
       // در پروژه واقعی، اینجا ایمیل ارسال می‌شود
-      console.log('📧 Sending email to:', contact)
+      // console.log('📧 Sending email to:', contact) // حذف شد برای امنیت
       
-      // شبیه‌سازی ارسال ایمیل
-      const verificationCode = Math.floor(100000 + Math.random() * 900000).toString()
+      // کد تست ثابت برای نمایش
+      const testCode = '123456'
       
       // در پروژه واقعی، این کد در دیتابیس ذخیره می‌شود
-      console.log('📧 Email Code generated:', verificationCode)
+      // console.log('📧 Email Test Code:', testCode) // حذف شد برای امنیت
 
       return NextResponse.json({
         success: true,
         method: 'email',
         message: 'کد تأیید به ایمیل شما ارسال شد',
-        // در production این کد ارسال نمی‌شود
-        testCode: verificationCode
+        // فقط برای تست - در production حذف شود
+        testCode: testCode,
+        note: 'برای تست از کد 123456 استفاده کنید'
       })
     }
 

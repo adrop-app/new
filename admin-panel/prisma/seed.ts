@@ -56,10 +56,27 @@ async function main() {
     },
   });
 
+  // Create system user for AI logging
+  const system = await prisma.user.upsert({
+    where: { email: 'system@adrop.com' },
+    update: {},
+    create: {
+      id: 'system',
+      email: 'system@adrop.com',
+      password: adminPassword, // Same as admin but won't be used
+      name: 'سیستم',
+      firstName: 'سیستم',
+      lastName: 'خودکار',
+      role: 'ADMIN',
+      status: 'ACTIVE',
+    },
+  });
+
   console.log('✅ Database seeded successfully!');
   console.log('👤 Admin User:', { email: admin.email, role: admin.role });
   console.log('👤 Manager User:', { email: manager.email, role: manager.role });
   console.log('👤 Staff User:', { email: staff.email, role: staff.role });
+  console.log('👤 System User:', { email: system.email, role: system.role });
   console.log('\n🔐 Default Passwords:');
   console.log('Admin: admin123');
   console.log('Manager: manager123');

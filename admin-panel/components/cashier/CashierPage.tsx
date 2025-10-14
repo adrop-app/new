@@ -51,7 +51,6 @@ import CreateOrderForm from '@/components/orders/CreateOrderForm';
 const { Content, Header } = Layout;
 const { Title } = Typography;
 const { Option } = Select;
-const { TabPane } = Tabs;
 
 interface CashierStats {
   totalOrders: number;
@@ -1247,43 +1246,54 @@ const CashierPage: React.FC = () => {
           </div>
         </div>
 
-        <Tabs defaultActiveKey="cash">
-          <TabPane tab={<span><WalletOutlined /> نقدی</span>} key="cash">
-            <InputNumber
-              placeholder="مبلغ نقدی"
-              style={{ width: '100%' }}
-              size="large"
-              value={cashAmount}
-              onChange={(value) => setCashAmount(value)}
-              formatter={(value) => value ? new Intl.NumberFormat('fa-IR').format(Number(value)) : ''}
-              parser={(value) => value ? Number(value.replace(/[^\d]/g, '')) : 0}
-              addonAfter="تومان"
-              min={0}
-              max={99999999}
-            />
-          </TabPane>
-          <TabPane tab={<span><CreditCardOutlined /> کارتی</span>} key="card">
-            <Space direction="vertical" style={{ width: '100%' }}>
-              <InputNumber
-                placeholder="مبلغ کارتی"
-                style={{ width: '100%' }}
-                size="large"
-                value={cardAmount}
-                onChange={(value) => setCardAmount(value)}
-                formatter={(value) => value ? new Intl.NumberFormat('fa-IR').format(Number(value)) : ''}
-                parser={(value) => value ? Number(value.replace(/[^\d]/g, '')) : 0}
-                addonAfter="تومان"
-                min={0}
-                max={99999999}
-              />
-              <Input 
-                placeholder="شماره مرجع تراکنش" 
-                value={transactionRef}
-                onChange={(e) => setTransactionRef(e.target.value)}
-              />
-            </Space>
-          </TabPane>
-        </Tabs>
+        <Tabs 
+          defaultActiveKey="cash"
+          items={[
+            {
+              key: 'cash',
+              label: <span><WalletOutlined /> نقدی</span>,
+              children: (
+                <InputNumber
+                  placeholder="مبلغ نقدی"
+                  style={{ width: '100%' }}
+                  size="large"
+                  value={cashAmount}
+                  onChange={(value) => setCashAmount(value)}
+                  formatter={(value) => value ? new Intl.NumberFormat('fa-IR').format(Number(value)) : ''}
+                  parser={(value) => value ? Number(value.replace(/[^\d]/g, '')) : 0}
+                  addonAfter="تومان"
+                  min={0}
+                  max={99999999}
+                />
+              )
+            },
+            {
+              key: 'card',
+              label: <span><CreditCardOutlined /> کارتی</span>,
+              children: (
+                <Space direction="vertical" style={{ width: '100%' }}>
+                  <InputNumber
+                    placeholder="مبلغ کارتی"
+                    style={{ width: '100%' }}
+                    size="large"
+                    value={cardAmount}
+                    onChange={(value) => setCardAmount(value)}
+                    formatter={(value) => value ? new Intl.NumberFormat('fa-IR').format(Number(value)) : ''}
+                    parser={(value) => value ? Number(value.replace(/[^\d]/g, '')) : 0}
+                    addonAfter="تومان"
+                    min={0}
+                    max={99999999}
+                  />
+                  <Input 
+                    placeholder="شماره مرجع تراکنش" 
+                    value={transactionRef}
+                    onChange={(e) => setTransactionRef(e.target.value)}
+                  />
+                </Space>
+              )
+            }
+          ]}
+        />
 
         {/* نمایش وضعیت پرداخت */}
         {(cashAmount || cardAmount) && (
@@ -1434,7 +1444,7 @@ const CashierPage: React.FC = () => {
         footer={null}
         width="90%"
         style={{ top: 20 }}
-        destroyOnClose
+        destroyOnHidden
       >
         {showCreateOrder && (
           <CreateOrderForm

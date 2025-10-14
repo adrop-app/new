@@ -3,8 +3,8 @@ const path = require('path');
 
 // پوشه‌های اصلی پروژه
 const PROJECT_DIRS = [
-  'E:\\project\\A-DROP',
-  'E:\\project\\A-DROP\\admin-panel'
+  process.cwd() + '/..',
+  process.cwd()
 ];
 
 // فایل‌های ممنوع

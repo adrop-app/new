@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
         isAvailable: isAvailable !== undefined ? isAvailable : true,
         isSpecial: isSpecial || false,
         priority: priority || 0,
-        image,
+        images: image || '[]',
         allergens,
         tags
       },

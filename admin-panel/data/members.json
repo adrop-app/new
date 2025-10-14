@@ -1,0 +1,35 @@
+[
+  {
+    "id": "member-1756289424379",
+    "personalInfo": {
+      "firstName": "محمد",
+      "lastName": "کیا",
+      "nationalId": "0945784200",
+      "phone": "09123456792",
+      "address": "مشهد",
+      "birthDate": "2602-11-13T20:30:00.000Z",
+      "emergencyContact": {
+        "name": "فاطمه کریمی",
+        "phone": "09123456793",
+        "relation": "مادر"
+      }
+    },
+    "workInfo": {
+      "employeeCode": "1000",
+      "department": "رستوران",
+      "position": "مدیر رستوران",
+      "hireDate": "2025-08-27T10:10:24.671Z",
+      "salary": 0,
+      "workType": "full-time"
+    },
+    "documents": {},
+    "roleId": "role-1756287988941",
+    "status": "active",
+    "createdAt": "2025-08-27T10:10:24.671Z",
+    "updatedAt": "2025-08-27T10:10:24.671Z",
+    "username": "admin.res",
+    "roles": [
+      "role-1756287988941"
+    ]
+  }
+]

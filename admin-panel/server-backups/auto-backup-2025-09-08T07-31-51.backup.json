@@ -1,0 +1,176 @@
+{
+  "metadata": {
+    "version": "1.0",
+    "created": "2025-09-08T07:31:51.009Z",
+    "encrypted": true,
+    "compressed": true,
+    "checksum": "90cbc365243f702a70de254341357027003f004d880db761a83865e52dcb8248",
+    "type": "auto",
+    "location": "server",
+    "iv": "1f4c00f0a93bc86ee365b8e2567323da"
+  },
+  "tables": {
+    "users": [],
+    "categories": [
+      {
+        "id": "cmf8k3d3m0000tc48txqv736g",
+        "name": "رستوران",
+        "nameEn": null,
+        "nameAr": null,
+        "description": null,
+        "image": null,
+        "parentId": null,
+        "priority": 0,
+        "isActive": true,
+        "createdAt": "2025-09-06T17:47:03.629Z",
+        "updatedAt": "2025-09-06T17:47:03.629Z"
+      },
+      {
+        "id": "cmf8k3uh60001tc48p1f2t4m6",
+        "name": "کافی شاپ",
+        "nameEn": null,
+        "nameAr": null,
+        "description": null,
+        "image": null,
+        "parentId": null,
+        "priority": 0,
+        "isActive": true,
+        "createdAt": "2025-09-06T17:47:26.346Z",
+        "updatedAt": "2025-09-06T17:47:26.346Z"
+      },
+      {
+        "id": "cmf8k4j410003tc4858eqqxce",
+        "name": "نوشیدنی سرد",
+        "nameEn": null,
+        "nameAr": null,
+        "description": null,
+        "image": null,
+        "parentId": "cmf8k3uh60001tc48p1f2t4m6",
+        "priority": 0,
+        "isActive": true,
+        "createdAt": "2025-09-06T17:47:58.273Z",
+        "updatedAt": "2025-09-06T17:47:58.273Z"
+      }
+    ],
+    "menuItems": [
+      {
+        "id": "cmf8k5xto0005tc481f2g8ps1",
+        "name": "چلوکباب",
+        "nameEn": null,
+        "nameAr": null,
+        "description": null,
+        "categoryId": "cmf8k3d3m0000tc48txqv736g",
+        "price": 250000,
+        "discountPrice": null,
+        "images": "[\"/uploads/menu/1757180943790_vvp8r.jpg\"]",
+        "ingredients": "[]",
+        "allergens": "[]",
+        "preparationTime": 15,
+        "calories": null,
+        "nutritionInfo": "{}",
+        "customizations": "[]",
+        "availableHours": "{}",
+        "isAvailable": true,
+        "isSpecial": false,
+        "priority": 1,
+        "tags": "[]",
+        "rating": 0,
+        "reviewCount": 0,
+        "soldCount": 0,
+        "department": "KITCHEN",
+        "createdAt": "2025-09-06T17:49:03.946Z",
+        "updatedAt": "2025-09-06T17:49:03.946Z"
+      }
+    ],
+    "orders": [
+      {
+        "id": 1,
+        "orderNumber": "ORD-1757181198059",
+        "customerName": "",
+        "customerPhone": "",
+        "customerAddress": null,
+        "customerId": null,
+        "status": "READY",
+        "type": "DINE_IN",
+        "totalAmount": 981000,
+        "tax": 0,
+        "discountAmount": 0,
+        "total": null,
+        "paymentMethod": "cash",
+        "paymentStatus": "PENDING",
+        "notes": null,
+        "tableNumber": 1,
+        "priority": "NORMAL",
+        "estimatedTime": 30,
+        "createdAt": "2025-09-06T17:53:18.156Z",
+        "updatedAt": "2025-09-06T17:55:30.519Z",
+        "items": [
+          {
+            "id": 1,
+            "orderId": 1,
+            "menuItemId": "cmf8k5xto0005tc481f2g8ps1",
+            "quantity": 4,
+            "price": 250000,
+            "notes": null,
+            "customizations": null,
+            "allergens": null,
+            "preparationTime": null,
+            "createdAt": "2025-09-06T17:53:18.156Z"
+          }
+        ]
+      }
+    ],
+    "orderItems": [
+      {
+        "id": 1,
+        "orderId": 1,
+        "menuItemId": "cmf8k5xto0005tc481f2g8ps1",
+        "quantity": 4,
+        "price": 250000,
+        "notes": null,
+        "customizations": null,
+        "allergens": null,
+        "preparationTime": null,
+        "createdAt": "2025-09-06T17:53:18.156Z"
+      }
+    ],
+    "tables": [
+      {
+        "id": "cmf8k7rva0006tc481f3btjx2",
+        "number": "1",
+        "name": null,
+        "capacity": 4,
+        "location": "vip",
+        "type": "VIP",
+        "status": "AVAILABLE",
+        "isActive": true,
+        "qrCode": null,
+        "description": null,
+        "branchId": null,
+        "createdAt": "2025-09-06T17:50:29.034Z",
+        "updatedAt": "2025-09-06T17:50:29.034Z"
+      }
+    ],
+    "reservations": [],
+    "customers": [
+      {
+        "id": "cmf8k9i4s0007tc485z3ib9ju",
+        "name": "پریسا",
+        "email": null,
+        "phone": "09152345678",
+        "avatar": "",
+        "dateOfBirth": "2006-03-21",
+        "gender": "female",
+        "tier": "Bronze",
+        "status": "Active",
+        "createdAt": "2025-09-06T17:51:50.251Z",
+        "updatedAt": "2025-09-06T17:51:50.251Z"
+      }
+    ],
+    "kitchenTickets": [],
+    "kitchenTicketItems": [],
+    "integrationConfigs": [],
+    "webhookSubscriptions": [],
+    "integrationLogs": []
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "metadata": {
+    "version": "1.0",
+    "created": "2025-09-05T05:45:44.161Z",
+    "encrypted": true,
+    "compressed": true,
+    "checksum": "acf82dacd91637a00e8d3992f66af32984ffce0fc82a6744346464b5aec021e7",
+    "type": "auto",
+    "location": "server",
+    "iv": "0e90b990b7a8bdc86800e85c95bc0661"
+  },
+  "tables": {
+    "users": [],
+    "categories": [],
+    "menuItems": [],
+    "orders": [],
+    "orderItems": [],
+    "tables": [],
+    "reservations": [],
+    "customers": [],
+    "kitchenTickets": [],
+    "kitchenTicketItems": [],
+    "integrationConfigs": [],
+    "webhookSubscriptions": [],
+    "integrationLogs": []
+  },
+  "data": "SDRzSUFBQUFBQUFBQ20xT3kyNkRNQkQ4bHprN0VVUlFxYjcyVkttMzVOU3FCMk8yWUJIYmFMMU9GVVg4ZXdVaEVZZmVabWJuc1RkNEV0TWFNZEEzWElpVGl3RWE1YjZBZ21VeVFpMDBEc1doM2hXdnU2SStGYld1YWwxVisvS2wvSVFDQmN2WGNiRUpaMUt3MFk5TUtXMlVudXlRc29jR0ZPUTZFalJNbGdpRmM3Ukc3cU9KK0VLTVNVRk1jNlkwdjVRVGNZTCsrbGF3UnFpTDdHamxua0orRi9JcmpkdytyUXZlM0I1OU0yYWFkNWJOUjNGT0V2MHpQRGl4UFlXVHN3UEpmOXFtMkFXaGpwZXl0eGgrWExmcXY5VDBNUTdIM0NUTGJ0eU1iUklmOFc2ZnBqK1J4WHRkaHdFQUFBPT0="
+}

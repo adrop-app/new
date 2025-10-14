@@ -1,0 +1,21 @@
+[
+  {
+    "id": "role-1756313603683",
+    "name": "مدیر رستوران",
+    "department": "رستوران",
+    "permissions": [
+      "cashier_daily_stats",
+      "cashier_payment",
+      "orders_history",
+      "orders_cancel",
+      "orders_create",
+      "dashboard_export",
+      "dashboard_stats",
+      "dashboard_financial",
+      "dashboard_view"
+    ],
+    "isActive": true,
+    "createdAt": "2025-08-27T16:53:23.683Z",
+    "updatedAt": "2025-08-27T16:53:23.683Z"
+  }
+]

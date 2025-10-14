@@ -1,99 +1,56 @@
-// API route for system users management
 import { NextRequest, NextResponse } from 'next/server';
-import bcrypt from 'bcryptjs';
-import { User, DEFAULT_ROLES, DEFAULT_PERMISSIONS } from '@/types/auth';
-import { verify } from 'jsonwebtoken';
+import { 
+  getAllUsers, 
+  createUser, 
+  updateUser, 
+  deleteUser, 
+  verifyAuthToken,
+  hasPermission 
+} from '@/lib/users';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your-super-secret-key-change-in-production';
-
-// Mock users database - در پروداکشن از دیتابیس واقعی استفاده کنید
-let mockUsers: User[] = [
-  {
-    id: '1',
-    email: 'admin@adrop.com',
-    name: 'مدیر کل',
-    password: '$2a$12$7ZQZr5Qn5bz7qJy7DhZ9LePQCvQxhYZZUWgZ7fH6LZfgZpZZZZZZZa', // "password123"
-    role: DEFAULT_ROLES[0], // super_admin
-    permissions: DEFAULT_PERMISSIONS,
-    status: 'active',
-    createdAt: new Date('2024-01-15'),
-    updatedAt: new Date(),
-    department: 'مدیریت',
-  },
-  {
-    id: '2',
-    email: 'manager@adrop.com',
-    name: 'احمد محمدی',
-    password: '$2a$12$7ZQZr5Qn5bz7qJy7DhZ9LePQCvQxhYZZUWgZ7fH6LZfgZpZZZZZZZa', // "password123"
-    role: DEFAULT_ROLES[2], // manager
-    permissions: DEFAULT_ROLES[2].permissions,
-    status: 'active',
-    createdAt: new Date('2024-02-01'),
-    updatedAt: new Date(),
-    department: 'عملیات',
-  },
-  {
-    id: '3',
-    email: 'cashier@adrop.com',
-    name: 'زهرا احمدی',
-    password: '$2a$12$7ZQZr5Qn5bz7qJy7DhZ9LePQCvQxhYZZUWgZ7fH6LZfgZpZZZZZZZa', // "password123"
-    role: DEFAULT_ROLES[3], // cashier
-    permissions: DEFAULT_ROLES[3].permissions,
-    status: 'active',
-    createdAt: new Date('2024-02-15'),
-    updatedAt: new Date(),
-    department: 'فروش',
-  },
-];
-
-// Helper function to verify admin permissions
-function verifyAdminToken(request: NextRequest) {
-  const authHeader = request.headers.get('authorization');
-  const token = authHeader?.replace('Bearer ', '');
-
+// Helper function to get authenticated user
+function getAuthenticatedUser(request: NextRequest) {
+  const token = request.cookies.get('auth_token')?.value || 
+               request.headers.get('authorization')?.replace('Bearer ', '');
+  
   if (!token) {
     return null;
   }
 
-  try {
-    const decoded = verify(token, JWT_SECRET) as any;
-    const user = mockUsers.find(u => u.id === decoded.userId);
-    
-    // Check if user has admin permissions
-    if (user && (user.role.name === 'super_admin' || user.role.name === 'admin')) {
-      return user;
-    }
-    
-    return null;
-  } catch {
-    return null;
-  }
+  const authResult = verifyAuthToken(token);
+  return authResult.success ? authResult.user : null;
 }
 
-// GET - Fetch all system users
+// GET /api/users - دریافت لیست کاربران
 export async function GET(request: NextRequest) {
   try {
-    const adminUser = verifyAdminToken(request);
-    
-    if (!adminUser) {
+    // بررسی احراز هویت
+    const currentUser = getAuthenticatedUser(request);
+    if (!currentUser) {
       return NextResponse.json(
         { message: 'دسترسی غیرمجاز' },
+        { status: 401 }
+      );
+    }
+
+    // بررسی دسترسی
+    if (!hasPermission(currentUser, 'users.read') && currentUser.role !== 'ADMIN') {
+      return NextResponse.json(
+        { message: 'عدم دسترسی کافی' },
         { status: 403 }
       );
     }
 
-    // Remove passwords from response
-    const usersWithoutPasswords = mockUsers.map(user => {
-      const { password, ...userWithoutPassword } = user;
-      return userWithoutPassword;
-    });
-
+    const users = getAllUsers();
+    
     return NextResponse.json({
-      users: usersWithoutPasswords,
+      users: users,
+      total: users.length,
+      message: 'لیست کاربران دریافت شد'
     });
 
   } catch (error: any) {
-    console.error('Get users error:', error);
+    console.error('خطا در دریافت کاربران:', error);
     return NextResponse.json(
       { message: 'خطای داخلی سرور' },
       { status: 500 }
@@ -101,76 +58,43 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// POST - Create new system user
+// POST /api/users - ایجاد کاربر جدید
 export async function POST(request: NextRequest) {
   try {
-    const adminUser = verifyAdminToken(request);
-    
-    if (!adminUser) {
+    // بررسی احراز هویت
+    const currentUser = getAuthenticatedUser(request);
+    if (!currentUser) {
       return NextResponse.json(
         { message: 'دسترسی غیرمجاز' },
+        { status: 401 }
+      );
+    }
+
+    // بررسی دسترسی
+    if (!hasPermission(currentUser, 'users.create') && currentUser.role !== 'ADMIN') {
+      return NextResponse.json(
+        { message: 'عدم دسترسی کافی' },
         { status: 403 }
       );
     }
 
-    const body = await request.json();
-    const { email, name, password, role, department, status } = body;
+    const userData = await request.json();
+    const result = await createUser(userData);
 
-    // Validation
-    if (!email || !name || !password || !role || !department) {
+    if (!result.success) {
       return NextResponse.json(
-        { message: 'تمام فیلدهای الزامی را پر کنید' },
+        { message: result.message },
         { status: 400 }
       );
     }
-
-    // Check if email already exists
-    const existingUser = mockUsers.find(u => u.email === email);
-    if (existingUser) {
-      return NextResponse.json(
-        { message: 'کاربری با این ایمیل قبلاً ثبت شده است' },
-        { status: 400 }
-      );
-    }
-
-    // Find role
-    const userRole = DEFAULT_ROLES.find(r => r.name === role);
-    if (!userRole) {
-      return NextResponse.json(
-        { message: 'نقش انتخاب شده معتبر نیست' },
-        { status: 400 }
-      );
-    }
-
-    // Hash password
-    const hashedPassword = await bcrypt.hash(password, 12);
-
-    // Create new user
-    const newUser: User = {
-      id: String(Date.now()),
-      email,
-      name,
-      password: hashedPassword,
-      role: userRole,
-      permissions: userRole.permissions,
-      status: status || 'active',
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      department,
-    };
-
-    mockUsers.push(newUser);
-
-    // Return user without password
-    const { password: _, ...userWithoutPassword } = newUser;
 
     return NextResponse.json({
-      message: 'کاربر با موفقیت ایجاد شد',
-      user: userWithoutPassword,
-    });
+      user: result.user,
+      message: result.message
+    }, { status: 201 });
 
   } catch (error: any) {
-    console.error('Create user error:', error);
+    console.error('خطا در ایجاد کاربر:', error);
     return NextResponse.json(
       { message: 'خطای داخلی سرور' },
       { status: 500 }
@@ -178,101 +102,15 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// PUT - Update system user
+// PUT /api/users - به‌روزرسانی کاربر
 export async function PUT(request: NextRequest) {
   try {
-    const adminUser = verifyAdminToken(request);
-    
-    if (!adminUser) {
+    // بررسی احراز هویت
+    const currentUser = getAuthenticatedUser(request);
+    if (!currentUser) {
       return NextResponse.json(
         { message: 'دسترسی غیرمجاز' },
-        { status: 403 }
-      );
-    }
-
-    const body = await request.json();
-    const { id, email, name, password, role, department, status } = body;
-
-    // Validation
-    if (!id || !email || !name || !role || !department) {
-      return NextResponse.json(
-        { message: 'تمام فیلدهای الزامی را پر کنید' },
-        { status: 400 }
-      );
-    }
-
-    // Find user
-    const userIndex = mockUsers.findIndex(u => u.id === id);
-    if (userIndex === -1) {
-      return NextResponse.json(
-        { message: 'کاربر یافت نشد' },
-        { status: 404 }
-      );
-    }
-
-    // Check if email is taken by another user
-    const emailTaken = mockUsers.some(u => u.email === email && u.id !== id);
-    if (emailTaken) {
-      return NextResponse.json(
-        { message: 'کاربری با این ایمیل قبلاً ثبت شده است' },
-        { status: 400 }
-      );
-    }
-
-    // Find role
-    const userRole = DEFAULT_ROLES.find(r => r.name === role);
-    if (!userRole) {
-      return NextResponse.json(
-        { message: 'نقش انتخاب شده معتبر نیست' },
-        { status: 400 }
-      );
-    }
-
-    // Update user
-    const updatedUser = {
-      ...mockUsers[userIndex],
-      email,
-      name,
-      role: userRole,
-      permissions: userRole.permissions,
-      status: status || mockUsers[userIndex].status,
-      department,
-      updatedAt: new Date(),
-    };
-
-    // Update password if provided
-    if (password && password.trim()) {
-      updatedUser.password = await bcrypt.hash(password, 12);
-    }
-
-    mockUsers[userIndex] = updatedUser;
-
-    // Return user without password
-    const { password: _, ...userWithoutPassword } = updatedUser;
-
-    return NextResponse.json({
-      message: 'کاربر با موفقیت ویرایش شد',
-      user: userWithoutPassword,
-    });
-
-  } catch (error: any) {
-    console.error('Update user error:', error);
-    return NextResponse.json(
-      { message: 'خطای داخلی سرور' },
-      { status: 500 }
-    );
-  }
-}
-
-// DELETE - Delete system user
-export async function DELETE(request: NextRequest) {
-  try {
-    const adminUser = verifyAdminToken(request);
-    
-    if (!adminUser) {
-      return NextResponse.json(
-        { message: 'دسترسی غیرمجاز' },
-        { status: 403 }
+        { status: 401 }
       );
     }
 
@@ -286,32 +124,94 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    // Find user
-    const userIndex = mockUsers.findIndex(u => u.id === userId);
-    if (userIndex === -1) {
+    // بررسی دسترسی
+    const canEditOthers = hasPermission(currentUser, 'users.update') || currentUser.role === 'ADMIN';
+    const isEditingSelf = currentUser.id === userId;
+
+    if (!canEditOthers && !isEditingSelf) {
       return NextResponse.json(
-        { message: 'کاربر یافت نشد' },
-        { status: 404 }
+        { message: 'عدم دسترسی کافی' },
+        { status: 403 }
       );
     }
 
-    // Prevent deleting super admin
-    if (mockUsers[userIndex].role.name === 'super_admin') {
+    const updateData = await request.json();
+    const result = await updateUser(userId, updateData);
+
+    if (!result.success) {
       return NextResponse.json(
-        { message: 'نمی‌توان مدیر کل را حذف کرد' },
+        { message: result.message },
         { status: 400 }
       );
     }
 
-    // Delete user
-    mockUsers.splice(userIndex, 1);
-
     return NextResponse.json({
-      message: 'کاربر با موفقیت حذف شد',
+      user: result.user,
+      message: result.message
     });
 
   } catch (error: any) {
-    console.error('Delete user error:', error);
+    console.error('خطا در به‌روزرسانی کاربر:', error);
+    return NextResponse.json(
+      { message: 'خطای داخلی سرور' },
+      { status: 500 }
+    );
+  }
+}
+
+// DELETE /api/users - حذف کاربر
+export async function DELETE(request: NextRequest) {
+  try {
+    // بررسی احراز هویت
+    const currentUser = getAuthenticatedUser(request);
+    if (!currentUser) {
+      return NextResponse.json(
+        { message: 'دسترسی غیرمجاز' },
+        { status: 401 }
+      );
+    }
+
+    const { searchParams } = new URL(request.url);
+    const userId = searchParams.get('id');
+
+    if (!userId) {
+      return NextResponse.json(
+        { message: 'شناسه کاربر الزامی است' },
+        { status: 400 }
+      );
+    }
+
+    // بررسی دسترسی
+    if (!hasPermission(currentUser, 'users.delete') && currentUser.role !== 'ADMIN') {
+      return NextResponse.json(
+        { message: 'عدم دسترسی کافی' },
+        { status: 403 }
+      );
+    }
+
+    // بررسی عدم حذف خود
+    if (currentUser.id === userId) {
+      return NextResponse.json(
+        { message: 'نمی‌توانید خودتان را حذف کنید' },
+        { status: 400 }
+      );
+    }
+
+    const result = deleteUser(userId);
+
+    if (!result.success) {
+      return NextResponse.json(
+        { message: result.message },
+        { status: 400 }
+      );
+    }
+
+    return NextResponse.json({
+      message: result.message
+    });
+
+  } catch (error: any) {
+    console.error('خطا در حذف کاربر:', error);
     return NextResponse.json(
       { message: 'خطای داخلی سرور' },
       { status: 500 }

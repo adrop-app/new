@@ -48,7 +48,8 @@ import {
 import dayjs from 'dayjs';
 import momentJalaali from 'moment-jalaali';
 import CreateCustomerForm from '@/components/customers/CreateCustomerForm';
-import PersianCalendar from '@/components/common/AdvancedPersianCalendar';
+import ACalendar from '@/components/common/A-Calendar/A-Calendar';
+import FormCalendar from '@/components/common/A-Calendar/FormCalendar';
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -224,11 +225,15 @@ const CustomersPage: React.FC = () => {
       key: 'customer',
       render: (record: Customer) => (
         <Space>
-          <Avatar 
-            size="large" 
-            icon={<UserOutlined />}
-            style={{ backgroundColor: record.segment === 'vip' ? '#faad14' : '#1890ff' }}
-          />
+          {record.avatar ? (
+            <Avatar size="large" src={record.avatar} />
+          ) : (
+            <Avatar 
+              size="large" 
+              icon={<UserOutlined />}
+              style={{ backgroundColor: record.segment === 'vip' ? '#faad14' : '#1890ff' }}
+            />
+          )}
           <div>
             <div style={{ fontWeight: 'bold' }}>{record.name}</div>
             <Text type="secondary" style={{ fontSize: '12px' }}>
@@ -413,7 +418,7 @@ const CustomersPage: React.FC = () => {
       {/* Filters and Actions */}
       <Card style={{ marginBottom: '24px' }}>
         <Row gutter={[16, 16]} align="middle">
-          <Col xs={24} sm={12} md={8}>
+          <Col xs={24} sm={24} md={8} lg={8}>
             <Search
               placeholder="جستجو در نام، ایمیل یا شماره تماس..."
               value={searchText}
@@ -421,7 +426,7 @@ const CustomersPage: React.FC = () => {
               prefix={<SearchOutlined />}
             />
           </Col>
-          <Col xs={24} sm={6} md={4}>
+          <Col xs={12} sm={8} md={4} lg={3}>
             <Select
               style={{ width: '100%' }}
               placeholder="دسته‌بندی"
@@ -435,7 +440,7 @@ const CustomersPage: React.FC = () => {
               <Option value="churned">غیرفعال</Option>
             </Select>
           </Col>
-          <Col xs={24} sm={6} md={4}>
+          <Col xs={12} sm={8} md={4} lg={3}>
             <Select
               style={{ width: '100%' }}
               placeholder="وضعیت"
@@ -448,8 +453,8 @@ const CustomersPage: React.FC = () => {
               <Option value="blocked">مسدود</Option>
             </Select>
           </Col>
-          <Col xs={24} sm={12} md={8}>
-            <Space>
+          <Col xs={24} sm={8} md={8} lg={10}>
+            <Space wrap style={{ width: '100%', justifyContent: 'flex-end' }}>
               <Button
                 type="primary"
                 icon={<PlusOutlined />}
@@ -626,9 +631,9 @@ const CustomersPage: React.FC = () => {
               </div>
             </TabPane>
             
-            <TabPane tab="برنامه وفاداری" key="loyalty">
+            <TabPane tab="باشگاه مشتریان" key="loyalty">
               <div style={{ textAlign: 'center', padding: '40px' }}>
-                <Text type="secondary">جزئیات برنامه وفاداری در حال توسعه...</Text>
+                <Text type="secondary">جزئیات باشگاه مشتریان در حال توسعه...</Text>
               </div>
             </TabPane>
           </Tabs>

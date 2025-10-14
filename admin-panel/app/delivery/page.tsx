@@ -22,6 +22,7 @@ import {
   Divider,
   App
 } from 'antd'
+import type { ColumnsType } from 'antd/es/table'
 import { 
   PlusOutlined, 
   EditOutlined, 

@@ -59,13 +59,13 @@ export async function POST(request: NextRequest) {
       role: {
         ...selectedRole,
         permissions: selectedRole.permissions?.map((p, index) => ({ 
-          id: String(index + 1), 
-          ...p 
+          ...p,
+          id: String(index + 1)
         })) || [],
       },
       permissions: selectedRole.permissions?.map((p, index) => ({ 
-        id: String(index + 1), 
-        ...p 
+        ...p,
+        id: String(index + 1)
       })) || [],
       status: 'active',
       department: department || 'عمومی',

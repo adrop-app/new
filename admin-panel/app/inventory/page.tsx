@@ -26,12 +26,13 @@ import {
   Input,
   InputNumber,
   Select,
-  DatePicker,
   Card,
   Divider,
   App
 } from "antd";
 const { Option } = Select;
+import ACalendar from '@/components/common/A-Calendar/A-Calendar';
+import FormCalendar from '@/components/common/A-Calendar/FormCalendar';
 import { 
   PlusOutlined,
   SearchOutlined,
@@ -56,7 +57,6 @@ import {
   InventoryStatus, 
   MovementType 
 } from "@/types/inventory";
-import PersianCalendar from "@/components/common/AdvancedPersianCalendar";
 import moment from 'moment-jalaali';
 
 const { Text, Title } = Typography;
@@ -1033,7 +1033,8 @@ const InventoryPage: React.FC = () => {
                 name="expiryDate"
                 label="تاریخ انقضا"
               >
-                <PersianCalendar
+                <ACalendar
+                  language="fa"
                   className="w-full"
                   showAsInput={true}
                   value={form.getFieldValue('expiryDate')}
@@ -1263,7 +1264,8 @@ const InventoryPage: React.FC = () => {
                 name="expiryDate"
                 label="تاریخ انقضا"
               >
-                <PersianCalendar
+                <ACalendar
+                  language="fa"
                   placeholder="انتخاب تاریخ انقضا"
                   showAsInput
                 />

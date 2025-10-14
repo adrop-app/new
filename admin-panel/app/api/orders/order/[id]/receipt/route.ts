@@ -34,9 +34,9 @@ export async function GET(
         price: item.price,
         total: item.quantity * item.price
       })),
-      subtotal: order.subtotal,
+      subtotal: order.totalAmount,
       tax: order.tax || 0,
-      total: order.total,
+      total: order.totalAmount,
       paymentMethod: order.paymentMethod || 'نقدی',
       status: order.status
     };

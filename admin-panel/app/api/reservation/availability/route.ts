@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { verifyAuth } from '@/lib/auth'
+import { prisma } from '@/lib/prisma'
+import moment from 'moment-jalaali'
+
+// تنظیم moment-jalaali
+moment.loadPersian({ usePersianDigits: false, dialect: 'persian-modern' })
 
 // زمان‌های کاری رستوران
 const RESTAURANT_HOURS = {
@@ -8,9 +12,9 @@ const RESTAURANT_HOURS = {
   intervalMinutes: 30
 }
 
-// تولید زمان‌های موجود
-function generateTimeSlots() {
-  const slots = []
+// تولید اسلات‌های زمانی در بازه کاری
+function generateTimeSlots(): string[] {
+  const slots: string[] = []
   for (let hour = RESTAURANT_HOURS.start; hour <= RESTAURANT_HOURS.end; hour++) {
     for (let minute = 0; minute < 60; minute += RESTAURANT_HOURS.intervalMinutes) {
       const time = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`
@@ -20,161 +24,209 @@ function generateTimeSlots() {
   return slots
 }
 
+// تبدیل تاریخ شمسی + زمان به Date میلادی
+function convertPersianToGregorian(persianDate: string, time: string = '00:00'): Date {
+  try {
+    const m = moment(persianDate + ' ' + time, 'jYYYY/jMM/jDD HH:mm')
+    return m.toDate()
+  } catch (e) {
+    // fallback ساده در صورت خطا
+    const [jy, jm, jd] = persianDate.split('/').map(Number)
+    const [hh, mm] = time.split(':').map(Number)
+    const gy = jy > 1400 ? jy - 621 : jy
+    return new Date(gy, jm - 1, jd, hh, mm)
+  }
+}
+
+function setTimeOnDate(date: Date, time: string): Date {
+  const [hh, mm] = time.split(':').map(Number)
+  const d = new Date(date)
+  d.setHours(hh, mm, 0, 0)
+  return d
+}
+
+function rangesOverlap(aStart: Date, aEnd: Date, bStart: Date, bEnd: Date): boolean {
+  return aStart < bEnd && aEnd > bStart
+}
+
 export async function GET(request: NextRequest) {
   try {
-    // بررسی احراز هویت
-    const authResult = await verifyAuth(request)
-    if (!authResult.success) {
-      return NextResponse.json({ error: 'غیر مجاز' }, { status: 401 })
-    }
-
     const url = new URL(request.url)
-    const date = url.searchParams.get('date')
+    const persianDate = url.searchParams.get('date')
+    const startTime = url.searchParams.get('time')
+    const endTime = url.searchParams.get('endTime')
     const partySize = parseInt(url.searchParams.get('partySize') || '1')
 
-    if (!date) {
-      return NextResponse.json({ 
-        error: 'تاریخ الزامی است' 
-      }, { status: 400 })
+    if (!persianDate) {
+      return NextResponse.json({ error: 'تاریخ الزامی است' }, { status: 400 })
     }
 
-    // شبیه‌سازی دریافت میزهای فعال از پایگاه داده
-    const activeTables = [
-      { id: 'T-001', number: 1, capacity: 4, location: 'سالن اصلی', isActive: true },
-      { id: 'T-002', number: 2, capacity: 6, location: 'سالن اصلی', isActive: true },
-      { id: 'T-003', number: 3, capacity: 2, location: 'تراس', isActive: true },
-      { id: 'T-004', number: 4, capacity: 8, location: 'سالن VIP', isActive: true },
-      { id: 'T-005', number: 5, capacity: 4, location: 'سالن اصلی', isActive: true },
-      { id: 'T-006', number: 6, capacity: 4, location: 'تراس', isActive: false }, // غیرفعال
-    ]
+    // اگر زمان شروع و پایان مشخص شده، چک availability برای آن بازه زمانی
+    if (startTime && endTime) {
+      const requestStart = convertPersianToGregorian(persianDate, startTime)
+      const requestEnd = convertPersianToGregorian(persianDate, endTime)
 
-    // شبیه‌سازی رزروهای موجود برای این تاریخ
-    const existingReservations = [
-      { tableId: 'T-001', time: '19:00', duration: 120 },
-      { tableId: 'T-002', time: '20:00', duration: 90 },
-      { tableId: 'T-003', time: '18:30', duration: 60 },
-    ]
+      // دریافت میزهای فعال با ظرفیت کافی
+      const tables = await prisma.table.findMany({
+        where: {
+          isActive: true,
+          capacity: { gte: partySize },
+        },
+        orderBy: [{ number: 'asc' }],
+        select: { id: true, number: true, capacity: true, isActive: true }
+      })
 
-    // فیلتر میزهای مناسب بر اساس ظرفیت
-    const suitableTables = activeTables.filter(table => 
-      table.isActive && table.capacity >= partySize
-    )
+      if (!tables.length) {
+        return NextResponse.json({ success: true, data: [], message: 'هیچ میزی برای این تعداد نفرات موجود نیست' })
+      }
 
-    // تولید زمان‌های موجود
+      // دریافت رزروهای تایید شده یا در انتظار تایید در آن بازه زمانی
+      const conflicts = await prisma.reservation.findMany({
+        where: {
+          status: { in: ['PENDING', 'CONFIRMED'] },
+          AND: [
+            { startTime: { lt: requestEnd } },
+            { endTime: { gt: requestStart } },
+          ]
+        },
+        select: { tableId: true }
+      })
+
+      const conflictTableIds = new Set(conflicts.map(c => c.tableId))
+      const availableTableIds = tables
+        .filter(t => !conflictTableIds.has(t.id))
+        .map(t => t.id)
+
+      console.log('🔍 Availability check:', {
+        persianDate,
+        startTime,
+        endTime,
+        totalTables: tables.length,
+        conflictTables: conflictTableIds.size,
+        availableTableIds
+      })
+
+      return NextResponse.json({
+        success: true,
+        data: [{
+          time: startTime,
+          endTime: endTime,
+          available: availableTableIds.length > 0,
+          tableIds: availableTableIds,
+          availableTablesCount: availableTableIds.length,
+        }],
+        message: `${availableTableIds.length} میز برای این زمان موجود است`
+      })
+    }
+
+    // اگر زمان مشخص نشده، همه time slots را برگردان (legacy behavior)
+    const duration = parseInt(url.searchParams.get('duration') || '120') // دقیقه
+    const startOfDay = convertPersianToGregorian(persianDate, '00:00')
+    const endOfDay = convertPersianToGregorian(persianDate, '23:59')
+
+    // دریافت میزهای فعال با ظرفیت کافی
+    const tables = await prisma.table.findMany({
+      where: {
+        isActive: true,
+        capacity: { gte: partySize },
+      },
+      orderBy: [{ number: 'asc' }],
+      select: { id: true, capacity: true, isActive: true }
+    })
+
+    if (!tables.length) {
+      return NextResponse.json({ success: true, data: [], message: 'هیچ میزی ثبت نشده است' })
+    }
+
+    // دریافت رزروهای دارای تداخل در همان روز (برای همه میزها)
+    const reservations = await prisma.reservation.findMany({
+      where: {
+        status: { in: ['PENDING', 'CONFIRMED'] },
+        AND: [
+          { startTime: { lt: endOfDay } },
+          { endTime: { gt: startOfDay } },
+        ]
+      },
+      select: { tableId: true, startTime: true, endTime: true }
+    })
+
+    // نگاشت رزروها بر اساس میز برای سرعت بیشتر در چک تداخل
+    const reservationsByTable = new Map<string, { startTime: Date; endTime: Date }[]>()
+    for (const r of reservations) {
+      const arr = reservationsByTable.get(r.tableId) || []
+      arr.push({ startTime: r.startTime, endTime: r.endTime })
+      reservationsByTable.set(r.tableId, arr)
+    }
+
+    // تولید اسلات‌ها و محاسبه میزهای آزاد برای هر اسلات
     const allTimeSlots = generateTimeSlots()
-    const availableSlots = []
+    const availableSlots: Array<{ time: string; available: boolean; tableIds: string[]; availableTablesCount: number }> = []
 
     for (const time of allTimeSlots) {
-      const availableTableIds = []
+      const slotStart = setTimeOnDate(startOfDay, time)
+      const slotEnd = new Date(slotStart.getTime() + duration * 60 * 1000)
 
-      for (const table of suitableTables) {
-        // بررسی تداخل با رزروهای موجود
-        const hasConflict = existingReservations.some(reservation => {
-          if (reservation.tableId !== table.id) return false
-
-          const reservationStart = timeToMinutes(reservation.time)
-          const reservationEnd = reservationStart + reservation.duration
-          const slotStart = timeToMinutes(time)
-          const slotEnd = slotStart + 120 // فرض بر اینکه هر رزرو ۲ ساعت طول می‌کشد
-
-          return (slotStart < reservationEnd && slotEnd > reservationStart)
-        })
-
-        if (!hasConflict) {
-          availableTableIds.push(table.id)
-        }
+      const availableTableIds: string[] = []
+      for (const t of tables) {
+        const conflicts = reservationsByTable.get(t.id) || []
+        const hasConflict = conflicts.some(c => rangesOverlap(slotStart, slotEnd, c.startTime, c.endTime))
+        if (!hasConflict) availableTableIds.push(t.id)
       }
 
       availableSlots.push({
         time,
         available: availableTableIds.length > 0,
         tableIds: availableTableIds,
-        availableTablesCount: availableTableIds.length
+        availableTablesCount: availableTableIds.length,
       })
     }
 
-    return NextResponse.json({
-      success: true,
-      data: availableSlots,
-      message: 'زمان‌های موجود بازیابی شد'
-    })
-
+    return NextResponse.json({ success: true, data: availableSlots, message: 'زمان‌های موجود بازیابی شد' })
   } catch (error) {
     console.error('خطا در دریافت زمان‌های موجود:', error)
-    return NextResponse.json({ 
-      error: 'خطای داخلی سرور' 
-    }, { status: 500 })
+    return NextResponse.json({ error: 'خطای داخلی سرور' }, { status: 500 })
   }
 }
 
-// تبدیل زمان به دقیقه برای محاسبه تداخل
-function timeToMinutes(time: string): number {
-  const [hours, minutes] = time.split(':').map(Number)
-  return hours * 60 + minutes
-}
-
-// دریافت زمان‌های خالی برای میز خاص
+// دریافت زمان‌های خالی برای میز خاص (در صورت نیاز به استفاده آتی). فعلاً لاجیک را به پایگاه‌داده متصل می‌کنیم.
 export async function POST(request: NextRequest) {
   try {
-    const authResult = await verifyAuth(request)
-    if (!authResult.success) {
-      return NextResponse.json({ error: 'غیر مجاز' }, { status: 401 })
-    }
-
     const body = await request.json()
-    const { date, tableId, duration = 120 } = body
+    const { date: persianDate, tableId, duration = 120 } = body || {}
 
-    if (!date || !tableId) {
-      return NextResponse.json({ 
-        error: 'تاریخ و شناسه میز الزامی است' 
-      }, { status: 400 })
+    if (!persianDate || !tableId) {
+      return NextResponse.json({ error: 'تاریخ و شناسه میز الزامی است' }, { status: 400 })
     }
 
-    // شبیه‌سازی رزروهای موجود برای میز خاص
-    const tableReservations = [
-      { time: '19:00', duration: 120 },
-      { time: '21:30', duration: 90 },
-    ].filter(r => Math.random() > 0.5) // شبیه‌سازی تصادفی
-
+    const startOfDay = convertPersianToGregorian(persianDate, '00:00')
     const allTimeSlots = generateTimeSlots()
-    const availableSlots = []
 
+    // رزروهای میز موردنظر در آن روز
+    const conflicts = await prisma.reservation.findMany({
+      where: {
+        tableId,
+        status: { in: ['PENDING', 'CONFIRMED'] },
+        startTime: { lt: convertPersianToGregorian(persianDate, '23:59') },
+        endTime: { gt: startOfDay },
+      },
+      select: { startTime: true, endTime: true }
+    })
+
+    const result: Array<{ time: string; endTime: string; duration: number }> = []
     for (const time of allTimeSlots) {
-      const slotStart = timeToMinutes(time)
-      const slotEnd = slotStart + duration
-
-      const hasConflict = tableReservations.some(reservation => {
-        const reservationStart = timeToMinutes(reservation.time)
-        const reservationEnd = reservationStart + reservation.duration
-        return (slotStart < reservationEnd && slotEnd > reservationStart)
-      })
-
+      const slotStart = setTimeOnDate(startOfDay, time)
+      const slotEnd = new Date(slotStart.getTime() + duration * 60 * 1000)
+      const hasConflict = conflicts.some(c => rangesOverlap(slotStart, slotEnd, c.startTime, c.endTime))
       if (!hasConflict) {
-        availableSlots.push({
-          time,
-          endTime: minutesToTime(slotEnd),
-          duration
-        })
+        const endH = slotEnd.getHours().toString().padStart(2, '0')
+        const endM = slotEnd.getMinutes().toString().padStart(2, '0')
+        result.push({ time, endTime: `${endH}:${endM}`, duration })
       }
     }
 
-    return NextResponse.json({
-      success: true,
-      data: availableSlots,
-      message: 'زمان‌های خالی میز بازیابی شد'
-    })
-
+    return NextResponse.json({ success: true, data: result, message: 'زمان‌های خالی میز بازیابی شد' })
   } catch (error) {
     console.error('خطا در دریافت زمان‌های خالی میز:', error)
-    return NextResponse.json({ 
-      error: 'خطای داخلی سرور' 
-    }, { status: 500 })
+    return NextResponse.json({ error: 'خطای داخلی سرور' }, { status: 500 })
   }
-}
-
-// تبدیل دقیقه به فرمت زمان
-function minutesToTime(minutes: number): string {
-  const hours = Math.floor(minutes / 60)
-  const mins = minutes % 60
-  return `${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}`
 }

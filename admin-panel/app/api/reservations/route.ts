@@ -7,19 +7,33 @@ import moment from 'moment-jalaali';
 moment.loadPersian({ usePersianDigits: false, dialect: 'persian-modern' });
 
 // Helper functions برای تبدیل تاریخ
-function convertPersianToGregorian(persianDate: string, time: string = '00:00'): Date {
-  try {
-    const [hour, minute] = time.split(':').map(Number);
-    const m = moment(persianDate + ' ' + time, 'jYYYY/jMM/jDD HH:mm');
-    return m.toDate();
-  } catch (error) {
-    console.error('خطا در تبدیل تاریخ:', error);
-    // بازگشت به روش قدیمی در صورت خطا
-    const [year, month, day] = persianDate.split('/').map(Number);
-    const [hour, minute] = time.split(':').map(Number);
-    const adjustedYear = year > 1400 ? year - 621 : year;
-    return new Date(adjustedYear, month - 1, day, hour, minute);
+function convertPersianToGregorian(persianOrIsoDate: string, time: string = '00:00'): Date {
+  // Accept both Persian (jYYYY/jMM/jDD) and ISO (YYYY-MM-DD) inputs
+  // Normalize hours/minutes
+  const [hour, minute] = (time || '00:00').split(':').map((n) => parseInt(n, 10) || 0);
+  let m: moment.Moment;
+
+  // Detect ISO format
+  const isISO = /^\d{4}-\d{2}-\d{2}$/.test(persianOrIsoDate);
+  if (isISO) {
+    // Parse Gregorian, then set time
+    m = moment(persianOrIsoDate, 'YYYY-MM-DD');
+    if (!m.isValid()) m = moment(persianOrIsoDate);
+  } else {
+    // Parse Persian date
+    m = moment(persianOrIsoDate, 'jYYYY/jMM/jDD');
   }
+
+  if (!m.isValid()) {
+    // Last-resort naive parse to avoid crashes
+    const [y, mo, d] = persianOrIsoDate.split(/[\/\-]/).map((t) => parseInt(t, 10));
+    const approx = new Date((y || 1970), (mo || 1) - 1, (d || 1), hour, minute);
+    return approx;
+  }
+
+  // Apply time components
+  m = m.clone().hour(hour).minute(minute).second(0).millisecond(0);
+  return m.toDate();
 }
 
 function convertGregorianToPersian(gregorianDate: Date): string {
@@ -70,7 +84,7 @@ export async function GET(request: NextRequest) {
     if (persianDate) {
       const startOfDay = convertPersianToGregorian(persianDate, '00:00');
       const endOfDay = convertPersianToGregorian(persianDate, '23:59');
-      where.reservationDate = {
+      where.startTime = {
         gte: startOfDay,
         lte: endOfDay
       };
@@ -78,7 +92,7 @@ export async function GET(request: NextRequest) {
     
     // فیلتر رزروهای آینده
     if (upcoming) {
-      where.reservationDate = {
+      where.startTime = {
         gte: new Date()
       };
     }
@@ -99,26 +113,32 @@ export async function GET(request: NextRequest) {
         }
       },
       orderBy: {
-        reservationDate: 'asc'
+        startTime: 'asc'
       },
       skip: (page - 1) * limit,
       take: limit
     });
 
     // تبدیل تاریخ‌ها به شمسی
-    const formattedReservations = reservations.map(reservation => ({
-      ...reservation,
-      persianDate: convertGregorianToPersian(reservation.reservationDate),
-      persianTime: reservation.reservationDate.toISOString().substring(11, 16), // HH:mm format
-      status: reservation.status.toLowerCase(),
-      table: {
-        ...reservation.table,
-        type: reservation.table.type.toLowerCase(),
-        status: reservation.table.status.toLowerCase(),
-        name: `میز ${reservation.table.number}`,
-        hall: reservation.table.location || 'سالن اصلی'
-      }
-    }));
+    const formattedReservations = reservations.map(reservation => {
+      const persianDate = convertGregorianToPersian(reservation.startTime);
+      const persianTime = formatTime(reservation.startTime);
+      
+      return {
+        ...reservation,
+        persianDate,
+        persianTime,
+        persianEndTime: formatTime(reservation.endTime),
+        status: reservation.status.toLowerCase(),
+        table: {
+          ...reservation.table,
+          type: reservation.table.type.toLowerCase(),
+          status: reservation.table.status.toLowerCase(),
+          name: `میز ${reservation.table.number}`,
+          hall: reservation.table.location || 'سالن اصلی'
+        }
+      };
+    });
 
     // شمارش کل رزروها
     const total = await prisma.reservation.count({ where });
@@ -128,7 +148,7 @@ export async function GET(request: NextRequest) {
       by: ['status'],
       _count: { id: true },
       where: {
-        reservationDate: {
+        startTime: {
           gte: new Date()
         }
       }
@@ -168,21 +188,10 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const data = await request.json();
-    
-    console.log('🔥 API received data:', JSON.stringify(data, null, 2));
 
     // اعتبارسنجی داده‌ها - پذیرش هر دو فرمت persianDate و reservationDate
     const persianDate = data.persianDate || data.reservationDate;
     const time = data.time || '19:00';
-    
-    console.log('🔥 Validation fields:', {
-      tableId: data.tableId,
-      customerName: data.customerName,
-      customerPhone: data.customerPhone,
-      persianDate: persianDate,
-      partySize: data.partySize,
-      time: time
-    });
     
     if (!data.tableId || !data.customerName || !data.customerPhone || !persianDate || !data.partySize) {
       console.error('❌ Missing required fields:', {
@@ -201,12 +210,19 @@ export async function POST(request: NextRequest) {
     // تبدیل تاریخ شمسی به میلادی
     const reservationDate = convertPersianToGregorian(persianDate, time);
     const startTime = reservationDate;
-    const endTime = new Date(startTime.getTime() + 2 * 60 * 60 * 1000); // 2 ساعت پیش‌فرض
+    
+    // استفاده از endTime ارسالی یا 2 ساعت پیش‌فرض
+    let endTime;
+    if (data.endTime) {
+      endTime = convertPersianToGregorian(persianDate, data.endTime);
+    } else {
+      endTime = new Date(startTime.getTime() + 2 * 60 * 60 * 1000); // 2 ساعت پیش‌فرض
+    }
 
     console.log('تاریخ‌های تبدیل شده:', {
       persianDate,
       time,
-      reservationDate: reservationDate.toISOString(),
+      endTimeInput: data.endTime,
       startTime: startTime.toISOString(),
       endTime: endTime.toISOString()
     });

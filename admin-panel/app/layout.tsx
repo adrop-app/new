@@ -3,13 +3,23 @@
 import AntdProvider from '@/components/providers/AntdProvider'
 import RootDashboard from '@/components/RootDashboard'
 import AuthProvider, { useAuth } from '../components/providers/AuthProvider'
+import CampaignRendererProvider from '@/components/providers/CampaignRendererProvider'
+import DynamicHead from '@/components/common/DynamicHead'
 import { usePathname } from 'next/navigation'
-import { Spin, App } from 'antd'
+import { Spin } from 'antd'
 import './globals.css'
+import { useEffect } from 'react'
+import { useSettings } from '@/hooks/useSettings'
 
 const LayoutContent = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, loading } = useAuth()
   const pathname = usePathname()
+  const { restaurantName } = useSettings()
+
+  // Update document title with restaurant name
+  useEffect(() => {
+    document.title = `${restaurantName} - Admin Dashboard`
+  }, [restaurantName])
 
   // صفحات عمومی که نیاز به dashboard layout ندارند
   const publicPaths = ['/auth/login', '/auth/register', '/']
@@ -58,13 +68,14 @@ export default function RootLayout({
       </head>
       <body>
         <AntdProvider>
-          <App>
-            <AuthProvider>
+          <AuthProvider>
+            <CampaignRendererProvider>
+              <DynamicHead />
               <LayoutContent>
                 {children}
               </LayoutContent>
-            </AuthProvider>
-          </App>
+            </CampaignRendererProvider>
+          </AuthProvider>
         </AntdProvider>
       </body>
     </html>

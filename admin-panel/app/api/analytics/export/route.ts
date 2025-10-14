@@ -1,94 +1,186 @@
-// Data Export API
 import { NextRequest, NextResponse } from 'next/server';
-import { AdvancedAnalyticsEngine } from '../../../../lib/advanced-analytics';
+import { prisma } from '@/lib/prisma';
+import ExcelJS from 'exceljs';
+import dayjs from 'dayjs';
 
-const analyticsEngine = new AdvancedAnalyticsEngine();
-
-// GET - دانلود فایل صادرات
+// GET - دانلود گزارش Excel
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const reportId = searchParams.get('reportId');
-    const format = searchParams.get('format') as 'excel' | 'pdf' | 'csv';
+    const startDate = searchParams.get('startDate') || dayjs().subtract(7, 'days').format('YYYY-MM-DD');
+    const endDate = searchParams.get('endDate') || dayjs().format('YYYY-MM-DD');
+    const period = searchParams.get('period') || 'daily';
 
-    if (!reportId || !format) {
-      return NextResponse.json({ 
-        error: 'شناسه گزارش و فرمت الزامی است' 
-      }, { status: 400 });
-    }
+    const start = new Date(startDate);
+    const end = new Date(endDate + 'T23:59:59');
 
-    if (!['excel', 'pdf', 'csv'].includes(format)) {
-      return NextResponse.json({ 
-        error: 'فرمت نامعتبر است' 
-      }, { status: 400 });
-    }
+    // دریافت داده‌های مورد نیاز
+    const [orders, totalStats, popularItems] = await Promise.all([
+      prisma.order.findMany({
+        where: {
+          createdAt: {
+            gte: start,
+            lte: end
+          }
+        },
+        include: {
+          items: {
+            include: {
+              menuItem: true
+            }
+          }
+        },
+        orderBy: {
+          createdAt: 'desc'
+        }
+      }),
+      
+      prisma.order.aggregate({
+        where: {
+          createdAt: {
+            gte: start,
+            lte: end
+          }
+        },
+        _sum: {
+          totalAmount: true
+        },
+        _count: true,
+        _avg: {
+          totalAmount: true
+        }
+      }),
 
-    const filePath = await analyticsEngine.exportData(reportId, format);
+      prisma.orderItem.groupBy({
+        by: ['menuItemId'],
+        where: {
+          order: {
+            createdAt: {
+              gte: start,
+              lte: end
+            }
+          }
+        },
+        _sum: {
+          quantity: true
+        },
+        orderBy: {
+          _sum: {
+            quantity: 'desc'
+          }
+        },
+        take: 10
+      })
+    ]);
+
+    // ایجاد فایل Excel
+    const workbook = new ExcelJS.Workbook();
     
-    return NextResponse.json({ 
-      success: true, 
-      downloadUrl: filePath,
-      message: `فایل ${format.toUpperCase()} آماده دانلود است`
+    // شیت خلاصه آمار
+    const summarySheet = workbook.addWorksheet('خلاصه آمار');
+    summarySheet.columns = [
+      { header: 'شاخص', key: 'metric', width: 30 },
+      { header: 'مقدار', key: 'value', width: 20 },
+      { header: 'واحد', key: 'unit', width: 15 }
+    ];
+
+    summarySheet.addRows([
+      { metric: 'تعداد کل سفارشات', value: totalStats._count, unit: 'عدد' },
+      { metric: 'مجموع درآمد', value: totalStats._sum.totalAmount || 0, unit: 'تومان' },
+      { metric: 'میانگین ارزش سفارش', value: Math.round(totalStats._avg.totalAmount || 0), unit: 'تومان' },
+      { metric: 'دوره گزارش', value: `${startDate} تا ${endDate}`, unit: '' }
+    ]);
+
+    // شیت سفارشات
+    const ordersSheet = workbook.addWorksheet('سفارشات');
+    ordersSheet.columns = [
+      { header: 'شماره سفارش', key: 'orderNumber', width: 15 },
+      { header: 'تاریخ', key: 'date', width: 15 },
+      { header: 'شماره مشتری', key: 'customerPhone', width: 15 },
+      { header: 'مبلغ کل', key: 'totalAmount', width: 15 },
+      { header: 'وضعیت', key: 'status', width: 15 },
+      { header: 'نوع سفارش', key: 'type', width: 15 }
+    ];
+
+    orders.forEach(order => {
+      ordersSheet.addRow({
+        orderNumber: order.orderNumber,
+        date: dayjs(order.createdAt).format('YYYY/MM/DD HH:mm'),
+        customerPhone: order.customerPhone || 'مهمان',
+        totalAmount: order.totalAmount,
+        status: getStatusText(order.status),
+        type: getTypeText(order.type)
+      });
     });
-  } catch (error) {
-    console.error('Export API Error:', error);
-    return NextResponse.json({ 
-      error: 'خطا در صادرات داده‌ها' 
-    }, { status: 500 });
-  }
-}
 
-// POST - درخواست صادرات با تنظیمات سفارشی
-export async function POST(req: NextRequest) {
-  try {
-    const body = await req.json();
-    const { reportId, format, customFilters, dateRange, columns } = body;
+    // شیت آقلام محبوب
+    const popularSheet = workbook.addWorksheet('محبوب‌ترین غذاها');
+    popularSheet.columns = [
+      { header: 'رتبه', key: 'rank', width: 10 },
+      { header: 'نام محصول', key: 'name', width: 30 },
+      { header: 'تعداد سفارش', key: 'count', width: 15 }
+    ];
 
-    if (!reportId || !format) {
-      return NextResponse.json({ 
-        error: 'شناسه گزارش و فرمت الزامی است' 
-      }, { status: 400 });
+    for (let i = 0; i < popularItems.length; i++) {
+      const item = popularItems[i];
+      const menuItem = await prisma.menuItem.findUnique({
+        where: { id: item.menuItemId }
+      });
+      
+      popularSheet.addRow({
+        rank: i + 1,
+        name: menuItem?.name || 'نامشخص',
+        count: item._sum.quantity
+      });
     }
 
-    // If custom filters are provided, create a temporary report
-    let finalReportId = reportId;
-    
-    if (customFilters || dateRange || columns) {
-      const report = analyticsEngine.getReport(reportId);
-      if (!report) {
-        return NextResponse.json({ 
-          error: 'گزارش یافت نشد' 
-        }, { status: 404 });
-      }
-
-      // Create temporary report with custom settings
-      const tempReportConfig = {
-        ...report,
-        name: `${report.name}_custom_export`,
-        filters: customFilters || report.filters,
-        dateRange: dateRange || report.dateRange,
-        // Add column selection logic here
+    // تنظیمات استایل
+    [summarySheet, ordersSheet, popularSheet].forEach(sheet => {
+      sheet.getRow(1).font = { bold: true };
+      sheet.getRow(1).fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FFE6F3FF' }
       };
-
-      finalReportId = analyticsEngine.createReport(tempReportConfig);
-    }
-
-    const filePath = await analyticsEngine.exportData(finalReportId, format);
-    
-    // Clean up temporary report if created
-    if (finalReportId !== reportId) {
-      analyticsEngine.deleteReport(finalReportId);
-    }
-
-    return NextResponse.json({ 
-      success: true, 
-      downloadUrl: filePath,
-      message: `فایل ${format.toUpperCase()} با تنظیمات سفارشی آماده دانلود است`
     });
+
+    // تولید فایل
+    const buffer = await workbook.xlsx.writeBuffer();
+    
+    return new NextResponse(buffer, {
+      headers: {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': `attachment; filename=analytics-${startDate}-${endDate}.xlsx`
+      }
+    });
+
   } catch (error) {
-    console.error('Export API Error:', error);
+    console.error('Export Error:', error);
     return NextResponse.json({ 
-      error: 'خطا در صادرات سفارشی' 
+      error: 'خطا در تولید گزارش' 
     }, { status: 500 });
   }
 }
+
+function getStatusText(status: string): string {
+  const statusMap: Record<string, string> = {
+    'PENDING': 'در انتظار',
+    'CONFIRMED': 'تایید شده',
+    'PREPARING': 'در حال آماده‌سازی',
+    'READY': 'آماده',
+    'SERVED': 'سرو شده',
+    'COMPLETED': 'تکمیل شده',
+    'CANCELLED': 'لغو شده'
+  };
+  return statusMap[status] || status;
+}
+
+function getTypeText(type: string): string {
+  const typeMap: Record<string, string> = {
+    'DINE_IN': 'حضوری',
+    'TAKEAWAY': 'بیرون بر',
+    'DELIVERY': 'تحویل'
+  };
+  return typeMap[type] || type;
+}
+

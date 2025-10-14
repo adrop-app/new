@@ -1,0 +1,93 @@
+{
+  "meta": {
+    "createdAt": "2025-09-04T15:22:29.053Z",
+    "version": 1,
+    "app": {
+      "name": "A-DROP Admin",
+      "version": "0.1.0"
+    }
+  },
+  "data": {
+    "teamManagement": {
+      "members": [
+        {
+          "id": "member-1756289424379",
+          "personalInfo": {
+            "firstName": "محمد",
+            "lastName": "کیا",
+            "nationalId": "0945784200",
+            "phone": "09123456792",
+            "address": "مشهد",
+            "birthDate": "2602-11-13T20:30:00.000Z",
+            "emergencyContact": {
+              "name": "فاطمه کریمی",
+              "phone": "09123456793",
+              "relation": "مادر"
+            }
+          },
+          "workInfo": {
+            "employeeCode": "1000",
+            "department": "رستوران",
+            "position": "مدیر رستوران",
+            "hireDate": "2025-08-27T10:10:24.671Z",
+            "salary": 0,
+            "workType": "full-time"
+          },
+          "documents": {},
+          "roleId": "role-1756287988941",
+          "status": "active",
+          "createdAt": "2025-08-27T10:10:24.671Z",
+          "updatedAt": "2025-08-27T10:10:24.671Z",
+          "username": "admin.res",
+          "roles": [
+            "role-1756287988941"
+          ]
+        }
+      ],
+      "roles": [
+        {
+          "id": "role-1756313603683",
+          "name": "مدیر رستوران",
+          "department": "رستوران",
+          "permissions": [
+            "cashier_daily_stats",
+            "cashier_payment",
+            "orders_history",
+            "orders_cancel",
+            "orders_create",
+            "dashboard_export",
+            "dashboard_stats",
+            "dashboard_financial",
+            "dashboard_view"
+          ],
+          "isActive": true,
+          "createdAt": "2025-08-27T16:53:23.683Z",
+          "updatedAt": "2025-08-27T16:53:23.683Z"
+        }
+      ],
+      "departments": [
+        {
+          "id": "dept-1756287670356",
+          "name": "امنیت",
+          "isActive": true,
+          "createdAt": "2025-08-27T09:41:10.356Z",
+          "updatedAt": "2025-08-27T09:41:10.356Z"
+        },
+        {
+          "id": "dept-1756287907892",
+          "name": "اشپزخانه",
+          "isActive": true,
+          "createdAt": "2025-08-27T09:45:07.892Z",
+          "updatedAt": "2025-08-27T09:45:07.892Z"
+        },
+        {
+          "id": "dept-1756287916217",
+          "name": "رستوران",
+          "isActive": true,
+          "createdAt": "2025-08-27T09:45:16.217Z",
+          "updatedAt": "2025-08-27T09:45:16.217Z"
+        }
+      ]
+    }
+  }
+}

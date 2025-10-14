@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { MovementType } from '@prisma/client';
 
-// GET - دریافت تمام حرکت‌های انبار
+// API برای مدیریت حرکت‌های انبار
 export async function GET(request: NextRequest) {
   try {
     console.log('📋 Inventory Movements GET API called');
@@ -154,16 +154,21 @@ export async function POST(request: NextRequest) {
       }
     });
 
+    // بررسی موجودی کم برای تعیین status
+    const inventoryItem = await prisma.inventoryItem.findUnique({ 
+      where: { id: itemId }, 
+      select: { minStock: true } 
+    });
+    
+    const status = newStock === 0 ? 'OUT_OF_STOCK' : 
+                   newStock <= (inventoryItem?.minStock || 0) ? 'LOW_STOCK' : 'IN_STOCK';
+
     // به‌روزرسانی موجودی آیتم
     await prisma.inventoryItem.update({
       where: { id: itemId },
       data: {
         currentStock: newStock,
-        status: newStock === 0 ? 'OUT_OF_STOCK' : 
-               newStock <= (await prisma.inventoryItem.findUnique({ 
-                 where: { id: itemId }, 
-                 select: { minStock: true } 
-               }))?.minStock ? 'LOW_STOCK' : 'IN_STOCK'
+        status
       }
     });
 

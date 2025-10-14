@@ -45,8 +45,7 @@ export async function GET(request: NextRequest) {
               { startTime: { lte: new Date(`${date}T${startTime}`) } },
               {
                 OR: [
-                  { endTime: { gte: new Date(`${date}T${startTime}`) } },
-                  { endTime: null }
+                  { endTime: { gte: new Date(`${date}T${startTime}`) } }
                 ]
               }
             ]

@@ -33,7 +33,8 @@ import {
   CalendarOutlined
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import PersianCalendar from '@/components/common/AdvancedPersianCalendar';
+import ACalendar from '@/components/common/A-Calendar/A-Calendar';
+import FormCalendar from '@/components/common/A-Calendar/FormCalendar';
 
 const { Text, Title } = Typography;
 const { Option } = Select;
@@ -57,6 +58,24 @@ const CreateCustomerForm: React.FC<CreateCustomerFormProps> = ({
   const [loading, setLoading] = useState(false);
   const [avatar, setAvatar] = useState<string>('');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [loyaltyTiers, setLoyaltyTiers] = useState<any[]>([]);
+
+  // بارگذاری سطوح وفاداری
+  useEffect(() => {
+    fetchLoyaltyTiers();
+  }, []);
+
+  const fetchLoyaltyTiers = async () => {
+    try {
+      const response = await fetch('/api/loyalty/tiers');
+      const result = await response.json();
+      if (result.success) {
+        setLoyaltyTiers(result.data);
+      }
+    } catch (error) {
+      console.error('Error fetching loyalty tiers:', error);
+    }
+  };
 
   // پیش‌تنظیم برچسب‌ها
   const predefinedTags = [
@@ -70,39 +89,42 @@ const CreateCustomerForm: React.FC<CreateCustomerFormProps> = ({
     { label: '🍕 عاشق پیتزا', value: 'pizza-lover', color: 'volcano' }
   ];
 
-  // تنظیم مقادیر اولیه هنگام ویرایش
+  // تنظیم UI هنگام باز شدن مودال (بدون دست‌کاری مستقیم فرم برای پرهیز از هشدار اتصال فرم)
   useEffect(() => {
     if (visible && editingCustomer) {
-      form.setFieldsValue({
-        name: editingCustomer.name,
-        email: editingCustomer.email,
-        phone: editingCustomer.phone,
-        gender: editingCustomer.gender,
-        tier: editingCustomer.tier,
-        status: editingCustomer.status
-      });
-      
       setAvatar(editingCustomer.avatar || '');
       setSelectedTags(editingCustomer.tags || []);
-
-      // تنظیم تاریخ تولد
-      if (editingCustomer.dateOfBirth) {
-        try {
-          const birthDate = momentJalaali(editingCustomer.dateOfBirth);
-          if (birthDate.isValid()) {
-            form.setFieldsValue({ dateOfBirth: birthDate });
-          }
-        } catch (error) {
-          console.error('خطا در تنظیم تاریخ تولد:', error);
-        }
-      }
-    } else if (visible) {
-      // پاک کردن فرم برای مشتری جدید
-      form.resetFields();
-      setAvatar('');
-      setSelectedTags([]);
     }
-  }, [visible, editingCustomer, form]);
+  }, [visible, editingCustomer]);
+
+  // مقادیر اولیه فرم برای حالت ویرایش
+  const editingInitials = React.useMemo(() => {
+    if (!editingCustomer) return undefined;
+    let dob: any = undefined;
+    if (editingCustomer.dateOfBirth) {
+      try {
+        const birthDate = momentJalaali(editingCustomer.dateOfBirth);
+        if (birthDate.isValid()) dob = birthDate;
+      } catch {}
+    }
+    return {
+      name: editingCustomer.name,
+      email: editingCustomer.email,
+      phone: editingCustomer.phone,
+      gender: editingCustomer.gender,
+      tier: editingCustomer.tier,
+      status: editingCustomer.status,
+      dateOfBirth: dob,
+    } as any;
+  }, [editingCustomer]);
+
+  // بستن مودال + پاکسازی ایمن بدون تداخل با lifecycle فرم
+  const handleClose = () => {
+    try { form.resetFields(); } catch {}
+    setAvatar('');
+    setSelectedTags([]);
+    onCancel();
+  };
 
   // آپلود تصویر آواتار
   const handleAvatarUpload = (file: any) => {
@@ -114,19 +136,22 @@ const CreateCustomerForm: React.FC<CreateCustomerFormProps> = ({
     return false;
   };
 
-  // بررسی نوع فایل
-  const beforeUpload = (file: any) => {
-    const isJpgOrPng = file.type === 'image/jpeg' || file.type === 'image/png';
-    if (!isJpgOrPng) {
-      message.error('فقط فایل‌های JPG/PNG مجاز هستند!');
+  // اعتبارسنجی و پیش‌نمایش فایل آواتار
+  const validateAndPreviewUpload = (file: any) => {
+    const isImage = /^(image\/jpeg|image\/png|image\/webp|image\/gif)$/.test(file.type);
+    if (!isImage) {
+      message.error('فقط فایل‌های تصویری (JPG/PNG/WEBP/GIF) مجاز هستند');
       return false;
     }
     const isLt2M = file.size / 1024 / 1024 < 2;
     if (!isLt2M) {
-      message.error('حجم فایل باید کمتر از 2MB باشد!');
+      message.error('حجم فایل باید کمتر از 2MB باشد');
       return false;
     }
-    return false; // جلوگیری از آپلود خودکار
+    // پیش‌نمایش
+    handleAvatarUpload(file);
+    // جلوگیری از آپلود واقعی به سرور
+    return false;
   };
 
   // ارسال فرم
@@ -205,11 +230,8 @@ const CreateCustomerForm: React.FC<CreateCustomerFormProps> = ({
                   listType="picture-card"
                   className="avatar-uploader"
                   showUploadList={false}
-                  beforeUpload={beforeUpload}
-                  customRequest={({ file, onSuccess }) => {
-                    handleAvatarUpload(file);
-                    onSuccess?.('ok');
-                  }}
+                  accept="image/*"
+                  beforeUpload={validateAndPreviewUpload}
                 >
                   {avatar ? (
                     <Avatar size={100} src={avatar} />
@@ -270,13 +292,12 @@ const CreateCustomerForm: React.FC<CreateCustomerFormProps> = ({
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="dateOfBirth" label="تاریخ تولد (شمسی)">
-                <PersianCalendar 
+              <Form.Item name="dateOfBirth" label="تاریخ تولد (شمسی)" rules={[{ required: true, message: 'تاریخ تولد الزامی است' }]}>
+                <FormCalendar
+                  language="fa"
                   className="w-full"
-                  onChange={(date: string) => {
-                    // Handle date change
-                    console.log('Birth date selected:', date);
-                  }}
+                  showAsInput={true}
+                  placeholder="انتخاب تاریخ تولد"
                 />
               </Form.Item>
             </Col>
@@ -291,19 +312,23 @@ const CreateCustomerForm: React.FC<CreateCustomerFormProps> = ({
                 </Select>
               </Form.Item>
             </Col>
-            <Col span={8}>
-              <Form.Item name="tier" label="سطح مشتری">
-                <Select placeholder="انتخاب کنید" size="large" defaultValue="Bronze">
-                  <Option value="Bronze">🥉 برنز</Option>
-                  <Option value="Silver">🥈 نقره</Option>
-                  <Option value="Gold">🥇 طلا</Option>
-                  <Option value="Platinum">💎 پلاتین</Option>
+      <Col span={8}>
+              <Form.Item name="tier" label="سطح وفاداری">
+                <Select 
+                  placeholder="انتخاب کنید" 
+                  size="large" 
+                >
+                  {loyaltyTiers.map(tier => (
+                    <Option key={tier.id} value={tier.id}>
+                      <span style={{ color: tier.color }}>●</span> {tier.name}
+                    </Option>
+                  ))}
                 </Select>
               </Form.Item>
             </Col>
             <Col span={8}>
               <Form.Item name="status" label="وضعیت">
-                <Select placeholder="انتخاب کنید" size="large" defaultValue="Active">
+        <Select placeholder="انتخاب کنید" size="large">
                   <Option value="Active">✅ فعال</Option>
                   <Option value="Inactive">❌ غیرفعال</Option>
                   <Option value="Blocked">🚫 مسدود</Option>
@@ -372,10 +397,10 @@ const CreateCustomerForm: React.FC<CreateCustomerFormProps> = ({
   ];
 
   return (
-    <Modal
+  <Modal
       title={editingCustomer ? "ویرایش اطلاعات مشتری" : "اضافه کردن مشتری جدید"}
       open={visible}
-      onCancel={onCancel}
+      onCancel={handleClose}
       footer={null}
       width={900}
       destroyOnHidden
@@ -384,6 +409,8 @@ const CreateCustomerForm: React.FC<CreateCustomerFormProps> = ({
         form={form}
         layout="vertical"
         onFinish={handleSubmit}
+    key={editingCustomer ? editingCustomer.id : 'new'}
+    initialValues={editingInitials || {}}
       >
         <Tabs 
           defaultActiveKey="basic" 

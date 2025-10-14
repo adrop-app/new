@@ -79,9 +79,9 @@ export const PERMISSIONS = {
   MARKETING_CAMPAIGNS: 'marketing.campaigns',
   MARKETING_COUPONS: 'marketing.coupons',
   
-  // Security & Settings
-  SECURITY_VIEW: 'security.view',
-  SECURITY_MANAGE: 'security.manage',
+  // Settings (Security removed)
+  // SECURITY_VIEW: 'security.view', // حذف شد
+  // SECURITY_MANAGE: 'security.manage', // حذف شد
   SETTINGS_VIEW: 'settings.view',
   SETTINGS_UPDATE: 'settings.update',
   

@@ -5,7 +5,14 @@ import type { ReactNode } from 'react'
 export * from './delivery'
 export * from './customers'
 export * from './inventory'
-export * from './kitchen'
+export * from './team-management'
+export type { 
+  KitchenTicket, 
+  KitchenMenuItem,
+  KitchenStats,
+  KitchenFilter,
+  CreateKitchenTicketForm as KitchenTicketForm
+} from './kitchen'
 export * from './orders'
 export * from './tables'
 

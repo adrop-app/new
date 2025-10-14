@@ -1,5 +1,11 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
+# Forbidden files (never track these)
+**/page-simple.tsx
+**/page-simple.ts  
+**/page-simple.js
+**/page-simple.jsx
+
 # dependencies
 /node_modules
 /.pnp
@@ -147,7 +153,6 @@ page_enhanced.*
 page-backup.*
 page-old.*
 page-new.*
-page-simple.*
 page-enhanced.*
 route_backup.*
 route_old.*

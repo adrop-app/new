@@ -2,6 +2,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
 const prisma = new PrismaClient();
 
 export async function GET(req: NextRequest) {
@@ -73,35 +76,6 @@ export async function GET(req: NextRequest) {
           details: audit.details ? JSON.parse(audit.details) : null
         })));
 
-      case 'backup-configs':
-        const configs = await prisma.backupConfig.findMany({
-          include: {
-            backupHistory: {
-              orderBy: { startTime: 'desc' },
-              take: 5
-            }
-          }
-        });
-        
-        return NextResponse.json(configs.map(config => ({
-          ...config,
-          schedule: JSON.parse(config.schedule),
-          destinations: JSON.parse(config.destinations),
-          includeDatabases: JSON.parse(config.includeDatabases)
-        })));
-
-      case 'backup-history':
-        const configId = searchParams.get('configId');
-        const history = await prisma.backupHistory.findMany({
-          where: configId ? { configId } : {},
-          include: {
-            config: true
-          },
-          orderBy: { startTime: 'desc' },
-          take: 50
-        });
-        
-        return NextResponse.json(history);
 
       case 'incidents':
         const status = searchParams.get('status');
@@ -143,9 +117,7 @@ export async function GET(req: NextRequest) {
               status: { in: ['open', 'investigating'] }
             }
           }),
-          prisma.backupConfig.count({
-            where: { status: 'active' }
-          }),
+          Promise.resolve(0),
           prisma.securityAudit.count({
             where: {
               status: 'failed',
@@ -162,7 +134,7 @@ export async function GET(req: NextRequest) {
           todayAudits,
           openIncidents,
           criticalIncidents,
-          activeBackups,
+          activeBackups: 0,
           recentFailedLogins,
           securityScore: Math.max(0, 100 - (openIncidents * 10) - (criticalIncidents * 20) - (recentFailedLogins * 2))
         });
@@ -186,97 +158,37 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
 
     switch (type) {
-      case 'backup-config':
-        const newConfig = await prisma.backupConfig.create({
-          data: {
-            name: body.name,
-            schedule: JSON.stringify(body.schedule),
-            retentionDays: body.retentionDays,
-            compression: body.compression,
-            encryption: body.encryption,
-            destinations: JSON.stringify(body.destinations),
-            includeFiles: body.includeFiles,
-            includeDatabases: JSON.stringify(body.includeDatabases),
-            status: body.status || 'active'
-          }
-        });
-        
-        return NextResponse.json({
-          ...newConfig,
-          schedule: JSON.parse(newConfig.schedule),
-          destinations: JSON.parse(newConfig.destinations),
-          includeDatabases: JSON.parse(newConfig.includeDatabases)
-        });
-
-      case 'incident':
-        const incident = await prisma.securityIncident.create({
+      case 'incident': {
+        // Create security incident
+        const created = await prisma.securityIncident.create({
           data: {
             type: body.type,
             severity: body.severity,
             description: body.description,
-            affectedUsers: body.affectedUsers ? JSON.stringify(body.affectedUsers) : null,
+            affectedUsers: body.affectedUsers ? JSON.stringify(body.affectedUsers) : undefined,
             ipAddress: body.ipAddress,
             status: body.status || 'open',
-            assignedTo: body.assignedTo
+            assignedTo: body.assignedTo,
+            resolution: body.resolution
           }
         });
-        
-        return NextResponse.json({
-          ...incident,
-          affectedUsers: incident.affectedUsers ? JSON.parse(incident.affectedUsers) : []
-        });
+        return NextResponse.json(created);
+      }
 
-      case 'audit':
-        const { action, userId, details, status = 'success', resource, ipAddress, userAgent } = body;
-        const audit = await prisma.securityAudit.create({
+      case 'audit': {
+        // Create audit log
+        const created = await prisma.securityAudit.create({
           data: {
-            userId,
-            action,
-            resource,
-            status,
-            details: details ? JSON.stringify(details) : null,
-            ipAddress,
-            userAgent
+            action: body.action,
+            userId: body.userId,
+            resource: body.resource,
+            details: body.details ? JSON.stringify(body.details) : undefined,
+            ipAddress: body.ipAddress,
+            status: body.status || 'success'
           }
         });
-        
-        return NextResponse.json(audit);
-
-      case 'backup-execute':
-        const { configId } = body;
-        const config = await prisma.backupConfig.findUnique({
-          where: { id: configId }
-        });
-        
-        if (!config) {
-          return NextResponse.json({ error: 'Backup config not found' }, { status: 404 });
-        }
-
-        // Create backup history entry
-        const backupHistory = await prisma.backupHistory.create({
-          data: {
-            configId,
-            startTime: new Date(),
-            status: 'running'
-          }
-        });
-
-        // Simulate backup execution (in real app, this would be a background job)
-        setTimeout(async () => {
-          await prisma.backupHistory.update({
-            where: { id: backupHistory.id },
-            data: {
-              endTime: new Date(),
-              status: 'completed',
-              size: BigInt(Math.floor(Math.random() * 1000000000)), // Random size
-              location: `/backups/${config.name}_${Date.now()}.sql`,
-              filesIncluded: Math.floor(Math.random() * 1000),
-              duration: Math.floor(Math.random() * 300) // Random duration up to 5 minutes
-            }
-          });
-        }, 2000);
-
-        return NextResponse.json({ success: true, backupId: backupHistory.id });
+        return NextResponse.json(created);
+      }
 
       default:
         return NextResponse.json({ error: 'Invalid type parameter' }, { status: 400 });
@@ -320,30 +232,7 @@ export async function PUT(req: NextRequest) {
           ipWhitelist: settings!.ipWhitelist ? JSON.parse(settings!.ipWhitelist) : []
         });
 
-      case 'backup-config':
-        if (!id) return NextResponse.json({ error: 'ID required' }, { status: 400 });
-        
-        const updatedConfig = await prisma.backupConfig.update({
-          where: { id },
-          data: {
-            name: body.name,
-            schedule: body.schedule ? JSON.stringify(body.schedule) : undefined,
-            retentionDays: body.retentionDays,
-            compression: body.compression,
-            encryption: body.encryption,
-            destinations: body.destinations ? JSON.stringify(body.destinations) : undefined,
-            includeFiles: body.includeFiles,
-            includeDatabases: body.includeDatabases ? JSON.stringify(body.includeDatabases) : undefined,
-            status: body.status
-          }
-        });
-        
-        return NextResponse.json({
-          ...updatedConfig,
-          schedule: JSON.parse(updatedConfig.schedule),
-          destinations: JSON.parse(updatedConfig.destinations),
-          includeDatabases: JSON.parse(updatedConfig.includeDatabases)
-        });
+  // Backup config update removed
 
       case 'incident':
         if (!id) return NextResponse.json({ error: 'ID required' }, { status: 400 });
@@ -389,12 +278,6 @@ export async function DELETE(req: NextRequest) {
     if (!id) return NextResponse.json({ error: 'ID required' }, { status: 400 });
 
     switch (type) {
-      case 'backup-config':
-        await prisma.backupConfig.delete({
-          where: { id }
-        });
-        return NextResponse.json({ success: true });
-
       case 'incident':
         await prisma.securityIncident.delete({
           where: { id }

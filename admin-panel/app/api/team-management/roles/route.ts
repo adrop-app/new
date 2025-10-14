@@ -3,33 +3,44 @@
 // ===============================================
 
 import { NextRequest, NextResponse } from 'next/server';
-import type { EmployeeRole, EmployeeRoleForm } from '@/types/team-management';
-import { DEFAULT_ROLES } from '@/types/team-management';
+import type { Role, RoleForm } from '@/types/team-management';
+import { readRoles, writeRoles } from '@/lib/data-storage';
 
-// Mock data for development
-let mockRoles: EmployeeRole[] = [...DEFAULT_ROLES];
-
-export async function GET(request: NextRequest) {
+// GET /api/team-management/roles
+export async function GET(req: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url);
+    // Simulate API delay
+    await new Promise(resolve => setTimeout(resolve, 300));
+    
+    const { searchParams } = new URL(req.url);
+    const search = searchParams.get('search');
     const department = searchParams.get('department');
-    const level = searchParams.get('level');
     const isActive = searchParams.get('isActive');
 
-    let filteredRoles = [...mockRoles];
+    let filteredRoles = await readRoles();
 
-    // Apply filters
-    if (department) {
-      filteredRoles = filteredRoles.filter(role => role.department === department);
+    // Filter by search term
+    if (search) {
+      const searchLower = search.toLowerCase();
+      filteredRoles = filteredRoles.filter(role =>
+        role.name.toLowerCase().includes(searchLower) ||
+        role.department.toLowerCase().includes(searchLower) ||
+        role.description.toLowerCase().includes(searchLower)
+      );
     }
 
-    if (level) {
-      filteredRoles = filteredRoles.filter(role => role.level === parseInt(level));
+    // Filter by department
+    if (department && department !== 'all') {
+      filteredRoles = filteredRoles.filter(role =>
+        role.department === department
+      );
     }
 
-    if (isActive !== null) {
-      filteredRoles = filteredRoles.filter(role => 
-        role.isActive === (isActive === 'true')
+    // Filter by active status
+    if (isActive !== null && isActive !== undefined) {
+      const activeStatus = isActive === 'true';
+      filteredRoles = filteredRoles.filter(role =>
+        role.isActive === activeStatus
       );
     }
 
@@ -37,44 +48,151 @@ export async function GET(request: NextRequest) {
       success: true,
       data: filteredRoles
     });
+
   } catch (error) {
-    console.error('Error fetching roles:', error);
     return NextResponse.json(
-      { success: false, error: 'خطا در دریافت نقش‌ها' },
+      { 
+        success: false, 
+        error: 'خطا در دریافت نقش‌ها' 
+      },
       { status: 500 }
     );
   }
 }
 
-export async function POST(request: NextRequest) {
+// POST /api/team-management/roles
+export async function POST(req: NextRequest) {
   try {
-    const data: EmployeeRoleForm = await request.json();
-
-    // Generate new role
-    const newRole: EmployeeRole = {
-      id: Math.random().toString(36).substr(2, 9),
+    const data: RoleForm = await req.json();
+    
+    // Generate new role ID
+    const newRoleId = `role-${Date.now()}`;
+    
+    // Create new role object
+    const newRole: Role = {
+      id: newRoleId,
       name: data.name,
-      displayName: data.displayName,
       department: data.department,
-      permissions: [], // Will be populated with actual permissions
-      level: data.level,
       description: data.description,
-      responsibilities: data.responsibilities,
-      requirements: data.requirements,
-      isActive: true
+      permissions: data.permissions,
+      isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date()
     };
 
-    mockRoles.push(newRole);
+    const currentRoles = await readRoles();
+    currentRoles.push(newRole);
+    await writeRoles(currentRoles);
 
     return NextResponse.json({
       success: true,
       data: newRole,
       message: 'نقش جدید با موفقیت ایجاد شد'
     });
+
   } catch (error) {
-    console.error('Error creating role:', error);
     return NextResponse.json(
-      { success: false, error: 'خطا در ایجاد نقش جدید' },
+      { 
+        success: false, 
+        error: 'خطا در ایجاد نقش جدید' 
+      },
+      { status: 500 }
+    );
+  }
+}
+
+// PUT /api/team-management/roles
+export async function PUT(req: NextRequest) {
+  try {
+    const data = await req.json();
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get('id');
+
+    if (!id) {
+      return NextResponse.json(
+        { success: false, error: 'شناسه نقش الزامی است' },
+        { status: 400 }
+      );
+    }
+
+    const currentRoles = await readRoles();
+    const roleIndex = currentRoles.findIndex(role => role.id === id);
+    
+    if (roleIndex === -1) {
+      return NextResponse.json(
+        { success: false, error: 'نقش یافت نشد' },
+        { status: 404 }
+      );
+    }
+
+    // Update role
+    currentRoles[roleIndex] = {
+      ...currentRoles[roleIndex],
+      ...data,
+      id,
+      updatedAt: new Date()
+    };
+
+    // Save to file
+    await writeRoles(currentRoles);
+
+    return NextResponse.json({
+      success: true,
+      data: currentRoles[roleIndex]
+    });
+
+  } catch (error) {
+    return NextResponse.json(
+      { 
+        success: false, 
+        error: 'خطا در بروزرسانی نقش' 
+      },
+      { status: 500 }
+    );
+  }
+}
+
+// DELETE /api/team-management/roles
+export async function DELETE(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get('id');
+
+    if (!id) {
+      return NextResponse.json(
+        { success: false, error: 'شناسه نقش الزامی است' },
+        { status: 400 }
+      );
+    }
+
+    const currentRoles = await readRoles();
+    const roleIndex = currentRoles.findIndex(role => role.id === id);
+    
+    if (roleIndex === -1) {
+      return NextResponse.json(
+        { success: false, error: 'نقش یافت نشد' },
+        { status: 404 }
+      );
+    }
+
+    // Remove role
+    const deletedRole = currentRoles.splice(roleIndex, 1)[0];
+    
+    // Save to file
+    await writeRoles(currentRoles);
+
+    return NextResponse.json({
+      success: true,
+      data: deletedRole,
+      message: 'نقش با موفقیت حذف شد'
+    });
+
+  } catch (error) {
+    return NextResponse.json(
+      { 
+        success: false, 
+        error: 'خطا در حذف نقش' 
+      },
       { status: 500 }
     );
   }

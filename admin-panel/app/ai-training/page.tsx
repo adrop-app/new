@@ -1,953 +1,911 @@
-'use client'
+'use client';
 
-import { useState, useEffect } from 'react'
+import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { 
   Card, 
-  Row, 
-  Col, 
-  Tabs, 
-  Upload, 
+  Typography, 
   Button, 
-  Progress, 
-  Select, 
-  Form, 
-  Input, 
-  Switch, 
-  Slider, 
-  Divider,
-  Table,
+  Tabs, 
+  Row, 
+  Col,
+  Modal,
+  Form,
+  Input,
+  Select,
+  Switch,
+  InputNumber,
+  message,
   Space,
   Tag,
-  Modal,
-  message,
-  Statistic,
-  List,
-  Badge,
-  Tooltip
-} from 'antd'
+  Popconfirm,
+  Table,
+  Divider,
+  TreeSelect
+} from 'antd';
 import { 
-  ProCard, 
-  ProForm, 
-  ProFormText, 
-  ProFormSelect, 
-  ProFormTextArea, 
-  ProFormSwitch, 
-  ProFormSlider,
-  ProTable,
-  StatisticCard
-} from '@ant-design/pro-components'
-import { 
-  InboxOutlined, 
-  CloudUploadOutlined, 
-  RobotOutlined, 
-  BarChartOutlined, 
+  RobotOutlined,
+  MessageOutlined,
+  GlobalOutlined,
+  BarChartOutlined,
+  UserOutlined,
+  BookOutlined,
   SettingOutlined,
-  PlusOutlined,
-  EditOutlined,
-  DeleteOutlined,
-  EyeOutlined,
-  DownloadOutlined,
-  PlayCircleOutlined,
-  PauseCircleOutlined,
-  CheckCircleOutlined,
-  ExclamationCircleOutlined
-} from '@ant-design/icons'
-import { useAITrainingStore } from '@/stores/ai-training-store'
-import { TrainingDataset, SystemPrompt, AIModel, ConversationLog } from '@/types/ai-training'
-import type { UploadProps, UploadChangeParam } from 'antd/es/upload'
-import type { ActionType, ProColumns } from '@ant-design/pro-components'
-import { useRef } from 'react'
+  PlusOutlined, 
+  EditOutlined, 
+  DeleteOutlined, 
+  SearchOutlined,
+  InfoCircleOutlined
+} from '@ant-design/icons';
 
-const { TabPane } = Tabs
+const { Title, Text } = Typography;
+const { TextArea } = Input;
+const { TabPane } = Tabs;
+
+interface AIKnowledgeItem {
+  id: string;
+  tenantId: string;
+  type: string;
+  title?: string;
+  data: any;
+  language: string;
+  isActive: boolean;
+  priority: number;
+  version: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface AISettings {
+  isEnabled: boolean;
+  defaultLanguage: string;
+  responseStyle: string;
+  enableOrdering: boolean;
+  enableReservation: boolean;
+  useEmoji: boolean;
+  supportedLanguages: string;
+}
+
+// ثوابت
+const knowledgeTypes = [
+  { value: 'menu', label: 'منو و غذاها' },
+  { value: 'restaurant_info', label: 'اطلاعات رستوران' },
+  { value: 'policies', label: 'قوانین و سیاست‌ها' },
+  { value: 'faq', label: 'سوالات متداول' },
+  { value: 'promotions', label: 'تخفیف‌ها و پروموشن‌ها' },
+  { value: 'ordering', label: 'راهنمای سفارش' },
+  { value: 'reservation', label: 'راهنمای رزرو' },
+  { value: 'support', label: 'پشتیبانی' }
+];
+
+const languages = [
+  { value: 'fa', label: 'فارسی' },
+  { value: 'en', label: 'English' },
+  { value: 'ar', label: 'العربية' },
+  { value: 'tr', label: 'Türkçe' },
+  { value: 'fr', label: 'Français' },
+  { value: 'de', label: 'Deutsch' },
+  { value: 'es', label: 'Español' },
+  { value: 'it', label: 'Italiano' },
+  { value: 'ru', label: 'Русский' },
+  { value: 'zh', label: '中文' },
+  { value: 'ja', label: '日本語' },
+  { value: 'ko', label: '한국어' }
+];
+
+const responseStyles = [
+  { value: 'friendly', label: 'دوستانه' },
+  { value: 'formal', label: 'رسمی' },
+  { value: 'casual', label: 'راحت' },
+  { value: 'professional', label: 'حرفه‌ای' }
+];
 
 export default function AITrainingPage() {
-  const [currentTab, setCurrentTab] = useState('datasets')
-  const [trainingProgress, setTrainingProgress] = useState(0)
-  const [isTraining, setIsTraining] = useState(false)
-  const [isModalVisible, setIsModalVisible] = useState(false)
-  const [isPromptModalVisible, setIsPromptModalVisible] = useState(false)
-  const [editingDataset, setEditingDataset] = useState<TrainingDataset | null>(null)
-  const [editingPrompt, setEditingPrompt] = useState<SystemPrompt | null>(null)
-  const [form] = ProForm.useForm()
-  const [promptForm] = ProForm.useForm()
-  const actionRef = useRef<ActionType>()
+  const router = useRouter();
+  
+  // State ها
+  const [loading, setLoading] = useState(false);
+  const [knowledgeData, setKnowledgeData] = useState<AIKnowledgeItem[]>([]);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [settingsModalVisible, setSettingsModalVisible] = useState(false);
+  const [editingItem, setEditingItem] = useState<AIKnowledgeItem | null>(null);
+  const [selectedType, setSelectedType] = useState<string>('');
+  const [searchText, setSearchText] = useState('');
+  const [aiSettings, setAiSettings] = useState<AISettings | null>(null);
 
-  const {
-    models,
-    datasets,
-    prompts,
-    conversations,
-    stats,
-    loading,
-    error,
-    fetchModels,
-    fetchDatasets,
-    fetchPrompts,
-    fetchConversations,
-    fetchStats,
-    addDataset,
-    updateDataset,
-    deleteDataset,
-    addPrompt,
-    updatePrompt,
-    deletePrompt
-  } = useAITrainingStore()
+  // Form ها
+  const [form] = Form.useForm();
+  const [settingsForm] = Form.useForm();
+
+  // دریافت داده‌های بانک دانش
+  const fetchKnowledge = async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (selectedType) params.append('type', selectedType);
+      if (searchText) params.append('search', searchText);
+
+      const response = await fetch(`/api/ai/knowledge?${params}`);
+      const result = await response.json();
+      
+      if (result.success) {
+        setKnowledgeData(result.data || []);
+      } else {
+        message.error(result.error || 'خطا در دریافت اطلاعات');
+      }
+    } catch (error) {
+      message.error('خطا در اتصال به سرور');
+      console.error('Error fetching knowledge:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // دریافت تنظیمات AI
+  const fetchAISettings = async () => {
+    try {
+      const response = await fetch('/api/ai/settings');
+      const result = await response.json();
+      
+      if (result.success && result.data) {
+        setAiSettings(result.data);
+        settingsForm.setFieldsValue({
+          ...result.data,
+          supportedLanguages: JSON.parse(result.data.supportedLanguages || '["fa"]')
+        });
+      }
+    } catch (error) {
+      console.error('Error fetching AI settings:', error);
+    }
+  };
 
   useEffect(() => {
-    fetchModels()
-    fetchDatasets()
-    fetchPrompts()
-    fetchConversations()
-    fetchStats()
-  }, [])
+    fetchKnowledge();
+    fetchAISettings();
+  }, [selectedType]);
 
-  // Dataset Table Columns
-  const datasetColumns: ProColumns<TrainingDataset>[] = [
-    {
-      title: 'نام دیتاست',
-      dataIndex: 'name',
-      render: (_, record) => (
-        <Space direction="vertical" size={0}>
-          <span style={{ fontWeight: 'bold' }}>{record.name}</span>
-          <span style={{ color: '#666', fontSize: '12px' }}>{record.description}</span>
-        </Space>
-      ),
-    },
+  // ذخیره یا ویرایش آیتم دانش
+  const handleSave = async (values: any) => {
+    try {
+      const url = editingItem 
+        ? `/api/ai/knowledge/${editingItem.id}`
+        : '/api/ai/knowledge';
+      
+      const method = editingItem ? 'PUT' : 'POST';
+      
+      // تبدیل data به JSON اگر string باشد
+      let processedData = values.data;
+      if (typeof processedData === 'string') {
+        try {
+          processedData = JSON.parse(processedData);
+        } catch {
+          // اگر JSON نیست، به صورت object ساده ذخیره کن
+          processedData = { content: processedData };
+        }
+      }
+
+      const response = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...values,
+          data: processedData
+        })
+      });
+
+      const result = await response.json();
+      
+      if (result.success) {
+        message.success(editingItem ? 'آیتم با موفقیت ویرایش شد' : 'آیتم با موفقیت اضافه شد');
+        setModalVisible(false);
+        setEditingItem(null);
+        form.resetFields();
+        fetchKnowledge();
+      } else {
+        message.error(result.error || 'خطا در ذخیره اطلاعات');
+      }
+    } catch (error) {
+      message.error('خطا در اتصال به سرور');
+      console.error('Error saving knowledge:', error);
+    }
+  };
+
+  // حذف آیتم
+  const handleDelete = async (id: string) => {
+    try {
+      const response = await fetch(`/api/ai/knowledge/${id}`, {
+        method: 'DELETE'
+      });
+
+      const result = await response.json();
+      
+      if (result.success) {
+        message.success('آیتم با موفقیت حذف شد');
+        fetchKnowledge();
+      } else {
+        message.error(result.error || 'خطا در حذف آیتم');
+      }
+    } catch (error) {
+      message.error('خطا در اتصال به سرور');
+      console.error('Error deleting knowledge:', error);
+    }
+  };
+
+  // ذخیره تنظیمات AI
+  const handleSaveSettings = async (values: any) => {
+    try {
+      const response = await fetch('/api/ai/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...values,
+          supportedLanguages: JSON.stringify(values.supportedLanguages)
+        })
+      });
+
+      const result = await response.json();
+      
+      if (result.success) {
+        message.success('تنظیمات با موفقیت ذخیره شد');
+        setSettingsModalVisible(false);
+        fetchAISettings();
+      } else {
+        message.error(result.error || 'خطا در ذخیره تنظیمات');
+      }
+    } catch (error) {
+      message.error('خطا در اتصال به سرور');
+      console.error('Error saving settings:', error);
+    }
+  };
+
+  // ویرایش آیتم
+  const handleEdit = (record: AIKnowledgeItem) => {
+    setEditingItem(record);
+    form.setFieldsValue({
+      ...record,
+      data: typeof record.data === 'string' ? record.data : JSON.stringify(record.data, null, 2)
+    });
+    setModalVisible(true);
+  };
+
+  // ستون‌های جدول
+  const columns = [
     {
       title: 'نوع',
       dataIndex: 'type',
-      valueEnum: {
-        conversation: { text: 'مکالمه', status: 'Processing' },
-        menu: { text: 'منو', status: 'Success' },
-        orders: { text: 'سفارشات', status: 'Warning' },
-        support: { text: 'پشتیبانی', status: 'Default' },
-      },
+      key: 'type',
+      render: (type: string) => {
+        const typeConfig = knowledgeTypes.find(t => t.value === type);
+        return <Tag color="blue">{typeConfig?.label || type}</Tag>;
+      }
     },
     {
-      title: 'حجم',
-      dataIndex: 'size',
-      render: (_, record) => `${record.size.toLocaleString('fa-IR')} رکورد`,
-      search: false,
+      title: 'عنوان',
+      dataIndex: 'title',
+      key: 'title',
+      render: (title: string) => title || '-'
     },
     {
-      title: 'فرمت',
-      dataIndex: 'format',
-      valueEnum: {
-        json: { text: 'JSON', status: 'Success' },
-        csv: { text: 'CSV', status: 'Processing' },
-        txt: { text: 'TXT', status: 'Default' },
-      },
+      title: 'زبان',
+      dataIndex: 'language',
+      key: 'language',
+      render: (language: string) => {
+        const langConfig = languages.find(l => l.value === language);
+        return <Tag>{langConfig?.label || language}</Tag>;
+      }
     },
     {
-      title: 'وضعیت',
-      dataIndex: 'status',
-      valueEnum: {
-        uploaded: { text: 'آپلود شده', status: 'Default' },
-        processing: { text: 'در حال پردازش', status: 'Processing' },
-        ready: { text: 'آماده', status: 'Success' },
-        error: { text: 'خطا', status: 'Error' },
-      },
-    },
-    {
-      title: 'تاریخ آپلود',
-      dataIndex: 'uploadDate',
-      valueType: 'date',
-      search: false,
-    },
-    {
-      title: 'عملیات',
-      valueType: 'option',
-      render: (_, record) => [
-        <Tooltip title="مشاهده" key="view">
-          <Button type="link" size="small" icon={<EyeOutlined />} />
-        </Tooltip>,
-        <Tooltip title="ویرایش" key="edit">
-          <Button 
-            type="link" 
-            size="small" 
-            icon={<EditOutlined />}
-            onClick={() => handleEditDataset(record)}
-          />
-        </Tooltip>,
-        <Tooltip title="حذف" key="delete">
-          <Button 
-            type="link" 
-            size="small" 
-            danger 
-            icon={<DeleteOutlined />}
-            onClick={() => handleDeleteDataset(record.id)}
-          />
-        </Tooltip>,
-      ],
-    },
-  ]
-
-  // Prompt Table Columns
-  const promptColumns: ProColumns<SystemPrompt>[] = [
-    {
-      title: 'نام',
-      dataIndex: 'name',
-      render: (_, record) => (
-        <Space direction="vertical" size={0}>
-          <span style={{ fontWeight: 'bold' }}>{record.name}</span>
-          <span style={{ color: '#666', fontSize: '12px' }}>{record.content.substring(0, 50)}...</span>
-        </Space>
-      ),
-    },
-    {
-      title: 'دسته‌بندی',
-      dataIndex: 'category',
-      valueEnum: {
-        customer_service: { text: 'خدمات مشتری', status: 'Processing' },
-        order_taking: { text: 'دریافت سفارش', status: 'Success' },
-        menu_recommendation: { text: 'توصیه منو', status: 'Warning' },
-        general: { text: 'عمومی', status: 'Default' },
-      },
+      title: 'اولویت',
+      dataIndex: 'priority',
+      key: 'priority',
+      sorter: (a: AIKnowledgeItem, b: AIKnowledgeItem) => a.priority - b.priority,
     },
     {
       title: 'وضعیت',
       dataIndex: 'isActive',
-      valueType: 'switch',
-      render: (_, record) => (
-        <Badge 
-          status={record.isActive ? 'success' : 'default'} 
-          text={record.isActive ? 'فعال' : 'غیرفعال'} 
-        />
-      ),
+      key: 'isActive',
+      render: (isActive: boolean) => (
+        <Tag color={isActive ? 'green' : 'red'}>
+          {isActive ? 'فعال' : 'غیرفعال'}
+        </Tag>
+      )
     },
     {
-      title: 'تاریخ ایجاد',
-      dataIndex: 'createdAt',
-      valueType: 'date',
-      search: false,
+      title: 'نسخه',
+      dataIndex: 'version',
+      key: 'version'
     },
     {
       title: 'عملیات',
-      valueType: 'option',
-      render: (_, record) => [
-        <Tooltip title="ویرایش" key="edit">
-          <Button 
-            type="link" 
-            size="small" 
+      key: 'actions',
+      render: (_: any, record: AIKnowledgeItem) => (
+        <Space>
+          <Button
+            type="link"
             icon={<EditOutlined />}
-            onClick={() => handleEditPrompt(record)}
-          />
-        </Tooltip>,
-        <Tooltip title="حذف" key="delete">
-          <Button 
-            type="link" 
-            size="small" 
-            danger 
-            icon={<DeleteOutlined />}
-            onClick={() => handleDeletePrompt(record.id)}
-          />
-        </Tooltip>,
-      ],
-    },
-  ]
-
-  // Upload properties for data training
-  const uploadProps: UploadProps = {
-    name: 'file',
-    multiple: true,
-    action: '/api/ai-training/upload',
-    accept: '.csv,.json,.xlsx,.txt',
-    onChange(info: UploadChangeParam) {
-      const { status } = info.file
-      if (status === 'done') {
-        message.success(`${info.file.name} فایل با موفقیت آپلود شد.`)
-        fetchDatasets() // Refresh datasets after upload
-      } else if (status === 'error') {
-        message.error(`${info.file.name} آپلود فایل با خطا مواجه شد.`)
-      }
-    },
-    onDrop(e: React.DragEvent<HTMLDivElement>) {
-      console.log('Dropped files', e.dataTransfer.files)
-    },
-  }
-
-  const handleAddDataset = () => {
-    setEditingDataset(null)
-    form.resetFields()
-    setIsModalVisible(true)
-  }
-
-  const handleEditDataset = (dataset: TrainingDataset) => {
-    setEditingDataset(dataset)
-    form.setFieldsValue(dataset)
-    setIsModalVisible(true)
-  }
-
-  const handleDeleteDataset = async (id: string) => {
-    Modal.confirm({
-      title: 'آیا از حذف این دیتاست اطمینان دارید؟',
-      content: 'این عملیات قابل بازگشت نیست.',
-      okText: 'بله',
-      cancelText: 'لغو',
-      onOk: async () => {
-        await deleteDataset(id)
-        message.success('دیتاست با موفقیت حذف شد')
-      },
-    })
-  }
-
-  const handleAddPrompt = () => {
-    setEditingPrompt(null)
-    promptForm.resetFields()
-    setIsPromptModalVisible(true)
-  }
-
-  const handleEditPrompt = (prompt: SystemPrompt) => {
-    setEditingPrompt(prompt)
-    promptForm.setFieldsValue(prompt)
-    setIsPromptModalVisible(true)
-  }
-
-  const handleDeletePrompt = async (id: string) => {
-    Modal.confirm({
-      title: 'آیا از حذف این prompt اطمینان دارید؟',
-      onOk: async () => {
-        await deletePrompt(id)
-        message.success('Prompt با موفقیت حذف شد')
-      },
-    })
-  }
-
-  const handleSubmitDataset = async (values: any) => {
-    try {
-      if (editingDataset) {
-        await updateDataset(editingDataset.id, values)
-        message.success('دیتاست با موفقیت ویرایش شد')
-      } else {
-        await addDataset(values)
-        message.success('دیتاست با موفقیت اضافه شد')
-      }
-      setIsModalVisible(false)
-      actionRef.current?.reload()
-    } catch (error) {
-      message.error('خطایی رخ داد')
+            onClick={() => handleEdit(record)}
+          >
+            ویرایش
+          </Button>
+          <Popconfirm
+            title="آیا از حذف این آیتم اطمینان دارید؟"
+            onConfirm={() => handleDelete(record.id)}
+            okText="بله"
+            cancelText="خیر"
+          >
+            <Button
+              type="link"
+              danger
+              icon={<DeleteOutlined />}
+            >
+              حذف
+            </Button>
+          </Popconfirm>
+        </Space>
+      )
     }
-  }
-
-  const handleSubmitPrompt = async (values: any) => {
-    try {
-      if (editingPrompt) {
-        await updatePrompt(editingPrompt.id, values)
-        message.success('Prompt با موفقیت ویرایش شد')
-      } else {
-        await addPrompt(values)
-        message.success('Prompt با موفقیت اضافه شد')
-      }
-      setIsPromptModalVisible(false)
-    } catch (error) {
-      message.error('خطایی رخ داد')
-    }
-  }
-
-  const handleTraining = (values: any) => {
-    setIsTraining(true)
-    setTrainingProgress(0)
-
-    // Simulate training progress
-    const interval = setInterval(() => {
-      setTrainingProgress((prev: number) => {
-        if (prev >= 100) {
-          clearInterval(interval)
-          setIsTraining(false)
-          message.success('آموزش مدل با موفقیت کامل شد!')
-          return 100
-        }
-        return prev + 10
-      })
-    }, 1000)
-
-    console.log('Training started with:', values)
-  }
-
-  const handlePrediction = (values: any) => {
-    message.info('درخواست پیش‌بینی ارسال شد')
-    console.log('Making prediction with:', values)
-  }
+  ];
 
   return (
-    <div style={{ padding: '24px' }}>
-      {/* Stats Cards */}
-      <Row gutter={[16, 16]} style={{ marginBottom: '24px' }}>
+    <div className="p-6">
+      {/* هدر صفحه */}
+      <div className="mb-6">
+        <Title level={2}>
+          <RobotOutlined className="ml-2" />
+          مرکز هوش مصنوعی رستوران
+        </Title>
+        <Text type="secondary">
+          مدیریت کامل سیستم‌های هوش مصنوعی: چت، ترجمه، آنالیتیکس و مدیریت مشتریان
+        </Text>
+      </div>
+
+      {/* آمار کلی سیستم AI */}
+      <Row gutter={[16, 16]} className="mb-6">
         <Col xs={24} sm={12} md={6}>
-          <ProCard>
-            <Statistic
-              title="کل مکالمات"
-              value={stats?.totalConversations || 0}
-              prefix={<RobotOutlined style={{ color: '#1890ff' }} />}
-              valueStyle={{ color: '#1890ff' }}
-            />
-          </ProCard>
+          <Card>
+            <div style={{ textAlign: 'center' }}>
+              <MessageOutlined style={{ fontSize: '24px', color: '#1890ff' }} />
+              <div style={{ marginTop: '8px', fontSize: '18px', fontWeight: 'bold' }}>
+                چت AI
+              </div>
+              <div style={{ color: '#52c41a', fontSize: '12px' }}>فعال</div>
+            </div>
+          </Card>
         </Col>
         <Col xs={24} sm={12} md={6}>
-          <ProCard>
-            <Statistic
-              title="زمان پاسخ متوسط"
-              value={stats?.averageResponseTime || 0}
-              suffix="ms"
-              prefix={<BarChartOutlined style={{ color: '#52c41a' }} />}
-              valueStyle={{ color: '#52c41a' }}
-            />
-          </ProCard>
+          <Card>
+            <div style={{ textAlign: 'center' }}>
+              <GlobalOutlined style={{ fontSize: '24px', color: '#52c41a' }} />
+              <div style={{ marginTop: '8px', fontSize: '18px', fontWeight: 'bold' }}>
+                12 زبان
+              </div>
+              <div style={{ color: '#52c41a', fontSize: '12px' }}>پشتیبانی می‌شود</div>
+            </div>
+          </Card>
         </Col>
         <Col xs={24} sm={12} md={6}>
-          <ProCard>
-            <Statistic
-              title="رضایت متوسط"
-              value={stats?.averageSatisfaction || 0}
-              suffix="/5"
-              prefix={<CheckCircleOutlined style={{ color: '#faad14' }} />}
-              valueStyle={{ color: '#faad14' }}
-            />
-          </ProCard>
+          <Card>
+            <div style={{ textAlign: 'center' }}>
+              <BarChartOutlined style={{ fontSize: '24px', color: '#722ed1' }} />
+              <div style={{ marginTop: '8px', fontSize: '18px', fontWeight: 'bold' }}>
+                آنالیتیکس
+              </div>
+              <div style={{ color: '#52c41a', fontSize: '12px' }}>در حال نظارت</div>
+            </div>
+          </Card>
         </Col>
         <Col xs={24} sm={12} md={6}>
-          <ProCard>
-            <Statistic
-              title="دیتاست‌های آماده"
-              value={datasets.filter(d => d.status === 'ready').length}
-              prefix={<CloudUploadOutlined style={{ color: '#722ed1' }} />}
-              valueStyle={{ color: '#722ed1' }}
-            />
-          </ProCard>
+          <Card>
+            <div style={{ textAlign: 'center' }}>
+              <UserOutlined style={{ fontSize: '24px', color: '#fa8c16' }} />
+              <div style={{ marginTop: '8px', fontSize: '18px', fontWeight: 'bold' }}>
+                مشتریان هوشمند
+              </div>
+              <div style={{ color: '#52c41a', fontSize: '12px' }}>تحلیل می‌شود</div>
+            </div>
+          </Card>
         </Col>
       </Row>
 
-      <ProCard title="مدیریت هوش مصنوعی" headerBordered>
-        <Tabs activeKey={currentTab} onChange={setCurrentTab}>
-          
-          {/* مدیریت دیتاست‌ها */}
-          <TabPane tab={<span><CloudUploadOutlined />مدیریت دیتاست‌ها</span>} key="datasets">
-            <Row gutter={[16, 16]} style={{ marginBottom: '16px' }}>
-              <Col xs={24} lg={16}>
-                <ProCard title="آپلود فایل‌های آموزشی" headerBordered>
-                  <Upload.Dragger {...uploadProps} style={{ padding: '40px 20px' }}>
-                    <p className="ant-upload-drag-icon">
-                      <InboxOutlined style={{ fontSize: 48, color: '#1890ff' }} />
-                    </p>
-                    <p className="ant-upload-text">
-                      فایل‌های داده را اینجا بکشید یا کلیک کنید
-                    </p>
-                    <p className="ant-upload-hint">
-                      فرمت‌های پشتیبانی شده: CSV, JSON, Excel, TXT
-                    </p>
-                  </Upload.Dragger>
-                </ProCard>
-              </Col>
-              
-              <Col xs={24} lg={8}>
-                <ProCard title="آمار دیتاست‌ها" headerBordered>
-                  <Space direction="vertical" style={{ width: '100%' }}>
-                    <div>
-                      <Badge status="success" text={`آماده: ${datasets.filter(d => d.status === 'ready').length}`} />
-                    </div>
-                    <div>
-                      <Badge status="processing" text={`در حال پردازش: ${datasets.filter(d => d.status === 'processing').length}`} />
-                    </div>
-                    <div>
-                      <Badge status="error" text={`خطا: ${datasets.filter(d => d.status === 'error').length}`} />
-                    </div>
-                    <div>
-                      <Badge status="default" text={`کل رکوردها: ${datasets.reduce((sum, d) => sum + d.size, 0).toLocaleString('fa-IR')}`} />
-                    </div>
-                  </Space>
-                </ProCard>
-              </Col>
-            </Row>
-
-            <ProTable<TrainingDataset>
-              actionRef={actionRef}
-              columns={datasetColumns}
-              dataSource={datasets}
-              loading={loading}
-              rowKey="id"
-              search={{
-                labelWidth: 'auto',
-              }}
-              pagination={{
-                defaultPageSize: 10,
-                showSizeChanger: true,
-              }}
-              toolBarRender={() => [
-                <Button
-                  key="add"
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={handleAddDataset}
-                >
-                  افزودن دیتاست دستی
-                </Button>,
-              ]}
-              options={{
-                setting: true,
-                fullScreen: true,
-                reload: () => fetchDatasets(),
-              }}
-            />
-          </TabPane>
-
-          {/* مدیریت Prompt ها */}
-          <TabPane tab={<span><EditOutlined />مدیریت Prompt ها</span>} key="prompts">
-            <ProTable<SystemPrompt>
-              columns={promptColumns}
-              dataSource={prompts}
-              loading={loading}
-              rowKey="id"
-              search={{
-                labelWidth: 'auto',
-              }}
-              pagination={{
-                defaultPageSize: 10,
-                showSizeChanger: true,
-              }}
-              toolBarRender={() => [
-                <Button
-                  key="add-prompt"
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={handleAddPrompt}
-                >
-                  افزودن Prompt جدید
-                </Button>,
-              ]}
-              options={{
-                setting: true,
-                fullScreen: true,
-                reload: () => fetchPrompts(),
-              }}
-            />
-          </TabPane>
-          {/* آموزش مدل */}
-          <TabPane tab={<span><RobotOutlined />آموزش مدل</span>} key="training">
-            <Row gutter={[16, 16]}>
-              <Col xs={24} lg={16}>
-                <ProCard title="تنظیمات آموزش مدل" headerBordered>
-                  <ProForm
-                    onFinish={handleTraining}
-                    submitter={{
-                      searchConfig: {
-                        submitText: isTraining ? 'در حال آموزش...' : 'شروع آموزش',
-                      },
-                      submitButtonProps: {
-                        loading: isTraining,
-                        disabled: isTraining,
-                      },
-                    }}
-                  >
-                    <ProFormSelect
-                      name="modelType"
-                      label="نوع مدل"
-                      placeholder="انتخاب کنید"
-                      options={[
-                        { label: 'پیش‌بینی فروش', value: 'sales_prediction' },
-                        { label: 'توصیه محصول', value: 'product_recommendation' },
-                        { label: 'تحلیل احساسات', value: 'sentiment_analysis' },
-                        { label: 'پیش‌بینی تقاضا', value: 'demand_forecasting' },
-                      ]}
-                      rules={[{ required: true }]}
-                    />
-                    
-                    <ProFormSelect
-                      name="algorithm"
-                      label="الگوریتم"
-                      placeholder="انتخاب کنید"
-                      options={[
-                        { label: 'Random Forest', value: 'random_forest' },
-                        { label: 'Neural Network', value: 'neural_network' },
-                        { label: 'XGBoost', value: 'xgboost' },
-                        { label: 'Linear Regression', value: 'linear_regression' },
-                      ]}
-                      rules={[{ required: true }]}
-                    />
-                    
-                    <ProFormSlider
-                      name="trainTestSplit"
-                      label="نسبت تقسیم داده (آموزش/تست)"
-                      min={60}
-                      max={90}
-                      step={5}
-                      marks={{
-                        60: '60%',
-                        70: '70%',
-                        80: '80%',
-                        90: '90%',
-                      }}
-                      initialValue={80}
-                    />
-                    
-                    <ProFormSlider
-                      name="epochs"
-                      label="تعداد دوره آموزش"
-                      min={10}
-                      max={1000}
-                      step={10}
-                      marks={{
-                        10: '10',
-                        100: '100',
-                        500: '500',
-                        1000: '1000',
-                      }}
-                      initialValue={100}
-                    />
-                    
-                    <ProFormSwitch
-                      name="crossValidation"
-                      label="اعتبارسنجی متقابل"
-                      tooltip="استفاده از روش K-Fold برای اعتبارسنجی"
-                    />
-                    
-                    <ProFormSwitch
-                      name="saveModel"
-                      label="ذخیره مدل آموزش دیده"
-                      initialValue={true}
-                    />
-                  </ProForm>
-                </ProCard>
-              </Col>
-              
-              <Col xs={24} lg={8}>
-                <ProCard title="وضعیت آموزش" headerBordered>
-                  {isTraining && (
-                    <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-                      <Progress
-                        type="circle"
-                        percent={trainingProgress}
-                        status={trainingProgress === 100 ? 'success' : 'active'}
-                      />
-                      <p style={{ marginTop: '8px' }}>
-                        {trainingProgress === 100 ? 'آموزش کامل شد!' : 'در حال آموزش...'}
-                      </p>
-                    </div>
-                  )}
-                  
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                    <div>
-                      <strong>مدل‌های آماده:</strong>
-                      <List
-                        size="small"
-                        dataSource={models.filter(m => m.status === 'active')}
-                        renderItem={model => (
-                          <List.Item>
-                            <Space>
-                              <Badge status="success" />
-                              <span>{model.name} (v{model.version})</span>
-                              <Tag color="blue">{(model.accuracy * 100).toFixed(1)}%</Tag>
-                            </Space>
-                          </List.Item>
-                        )}
-                      />
-                    </div>
-                  </div>
-                </ProCard>
-              </Col>
-            </Row>
-          </TabPane>
-
-          {/* پیش‌بینی و تحلیل */}
-          <TabPane tab={<span><BarChartOutlined />پیش‌بینی</span>} key="prediction">
-            <Row gutter={[16, 16]}>
-              <Col xs={24} lg={12}>
-                <ProCard title="درخواست پیش‌بینی" headerBordered>
-                  <ProForm
-                    onFinish={handlePrediction}
-                    submitter={{
-                      searchConfig: {
-                        submitText: 'اجرای پیش‌بینی',
-                      },
-                    }}
-                  >
-                    <ProFormSelect
-                      name="predictionType"
-                      label="نوع پیش‌بینی"
-                      placeholder="انتخاب کنید"
-                      options={[
-                        { label: 'فروش روزانه', value: 'daily_sales' },
-                        { label: 'محبوبیت محصول', value: 'product_popularity' },
-                        { label: 'رفتار مشتری', value: 'customer_behavior' },
-                        { label: 'تقاضای فصلی', value: 'seasonal_demand' },
-                      ]}
-                      rules={[{ required: true }]}
-                    />
-                    
-                    <ProFormSelect
-                      name="timeHorizon"
-                      label="بازه زمانی پیش‌بینی"
-                      placeholder="انتخاب کنید"
-                      options={[
-                        { label: '1 روز', value: '1_day' },
-                        { label: '1 هفته', value: '1_week' },
-                        { label: '1 ماه', value: '1_month' },
-                        { label: '3 ماه', value: '3_months' },
-                      ]}
-                      rules={[{ required: true }]}
-                    />
-                    
-                    <ProFormTextArea
-                      name="parameters"
-                      label="پارامترهای اضافی"
-                      placeholder="JSON format پارامترهای خاص (اختیاری)"
-                      fieldProps={{
-                        rows: 4,
-                      }}
-                    />
-                    
-                    <ProFormSwitch
-                      name="includeConfidence"
-                      label="نمایش فاصله اطمینان"
-                      tooltip="آیا فاصله اطمینان پیش‌بینی نمایش داده شود؟"
-                      initialValue={true}
-                    />
-                  </ProForm>
-                </ProCard>
-              </Col>
-              
-              <Col xs={24} lg={12}>
-                <ProCard title="نتایج پیش‌بینی" headerBordered>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    <div style={{ padding: '16px', backgroundColor: '#eff6ff', borderRadius: '8px' }}>
-                      <h4 style={{ color: '#1e40af' }}>پیش‌بینی فروش فردا</h4>
-                      <p style={{ fontSize: '24px', fontWeight: 'bold', color: '#1e3a8a' }}>2,450,000 تومان</p>
-                      <p style={{ fontSize: '14px', color: '#2563eb' }}>
-                        فاصله اطمینان: 2,200,000 - 2,700,000 تومان
-                      </p>
-                      <p style={{ fontSize: '14px', color: '#2563eb' }}>دقت مدل: 94.2%</p>
-                    </div>
-                    
-                    <div style={{ padding: '16px', backgroundColor: '#f0fdf4', borderRadius: '8px' }}>
-                      <h4 style={{ color: '#166534' }}>محبوب‌ترین محصول هفته</h4>
-                      <p style={{ fontSize: '20px', fontWeight: 'bold', color: '#14532d' }}>چلو کباب کوبیده</p>
-                      <p style={{ fontSize: '14px', color: '#16a34a' }}>
-                        پیش‌بینی فروش: 145 پرس
-                      </p>
-                      <p style={{ fontSize: '14px', color: '#16a34a' }}>اطمینان: 91.7%</p>
-                    </div>
-                    
-                    <div style={{ padding: '16px', backgroundColor: '#fff7ed', borderRadius: '8px' }}>
-                      <h4 style={{ color: '#9a3412' }}>توصیه بهینه‌سازی</h4>
-                      <ul style={{ fontSize: '14px', color: '#ea580c', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                        <li>• افزایش 15% موجودی برنج</li>
-                        <li>• کاهش 8% تهیه آش رشته</li>
-                        <li>• تمرکز بر تبلیغات نوشیدنی‌ها</li>
-                      </ul>
-                    </div>
-                  </div>
-                </ProCard>
-              </Col>
-            </Row>
-          </TabPane>
-
-          {/* تنظیمات AI */}
-          <TabPane tab={<span><SettingOutlined />تنظیمات</span>} key="settings">
-            <ProCard title="تنظیمات عمومی هوش مصنوعی" headerBordered>
-              <ProForm
-                initialValues={{
-                  autoRetrain: true,
-                  confidenceThreshold: 85,
-                  maxModelAge: 30,
-                  enableRealTimePrediction: true,
-                }}
-                onFinish={async (values: any) => {
-                  console.log('AI Settings updated:', values)
-                  message.success('تنظیمات با موفقیت ذخیره شد')
-                  return true
-                }}
-                submitter={{
-                  searchConfig: {
-                    submitText: 'ذخیره تنظیمات',
-                  },
-                }}
-              >
-                <ProFormSwitch
-                  name="autoRetrain"
-                  label="بازآموزی خودکار"
-                  tooltip="آیا مدل‌ها به طور خودکار بازآموزی شوند؟"
-                />
-                
-                <ProFormSlider
-                  name="confidenceThreshold"
-                  label="حد آستانه اطمینان (%)"
-                  min={70}
-                  max={99}
-                  step={1}
-                  marks={{
-                    70: '70%',
-                    80: '80%',
-                    90: '90%',
-                    99: '99%',
-                  }}
-                />
-                
-                <ProFormSlider
-                  name="maxModelAge"
-                  label="حداکثر عمر مدل (روز)"
-                  min={7}
-                  max={90}
-                  step={1}
-                  marks={{
-                    7: '1 هفته',
-                    30: '1 ماه',
-                    60: '2 ماه',
-                    90: '3 ماه',
-                  }}
-                />
-                
-                <ProFormSwitch
-                  name="enableRealTimePrediction"
-                  label="پیش‌بینی بلادرنگ"
-                  tooltip="فعال‌سازی پیش‌بینی‌های لحظه‌ای"
-                />
-                
-                <ProFormSelect
-                  name="notificationLevel"
-                  label="سطح اطلاع‌رسانی"
-                  options={[
-                    { label: 'خاموش', value: 'off' },
-                    { label: 'خطاها فقط', value: 'errors' },
-                    { label: 'هشدارها', value: 'warnings' },
-                    { label: 'تمام رویدادها', value: 'all' },
-                  ]}
-                />
-                
-                <ProFormTextArea
-                  name="apiEndpoints"
-                  label="نقاط انتهایی API خارجی"
-                  placeholder="JSON format برای API های مربوط به AI"
-                  fieldProps={{
-                    rows: 4,
-                  }}
-                />
-              </ProForm>
-            </ProCard>
-          </TabPane>
-        </Tabs>
-      </ProCard>
-
-      {/* Add/Edit Dataset Modal */}
-      <Modal
-        title={editingDataset ? 'ویرایش دیتاست' : 'افزودن دیتاست جدید'}
-        open={isModalVisible}
-        onCancel={() => setIsModalVisible(false)}
-        footer={null}
-        width={600}
-      >
-        <ProForm
-          form={form}
-          onFinish={handleSubmitDataset}
-          layout="vertical"
-          submitter={{
-            searchConfig: {
-              submitText: editingDataset ? 'ویرایش' : 'افزودن',
-              resetText: 'لغو',
-            },
-            onReset: () => setIsModalVisible(false),
-          }}
+      {/* تب‌های اصلی */}
+      <Tabs defaultActiveKey="chat" type="card">
+        {/* چت هوشمند */}
+        <TabPane 
+          tab={
+            <span>
+              <MessageOutlined />
+              چت هوشمند
+            </span>
+          } 
+          key="chat"
         >
-          <ProFormText
-            name="name"
-            label="نام دیتاست"
-            rules={[{ required: true, message: 'نام دیتاست الزامی است' }]}
-          />
+          <Card>
+            <div style={{ textAlign: 'center', padding: '60px 0' }}>
+              <RobotOutlined style={{ fontSize: '48px', color: '#1890ff', marginBottom: '16px' }} />
+              <Title level={3}>چت هوشمند AI</Title>
+              <Text type="secondary" style={{ display: 'block', marginBottom: '24px' }}>
+                سیستم چت پیشرفته با قابلیت‌های هوش مصنوعی و پشتیبانی چندزبانه
+              </Text>
+              <Button 
+                type="primary" 
+                size="large"
+                onClick={() => router.push('/ai/chat')}
+              >
+                ورود به چت AI
+              </Button>
+            </div>
+          </Card>
+        </TabPane>
 
-          <ProFormTextArea
-            name="description"
-            label="توضیحات"
-            rules={[{ required: true, message: 'توضیحات الزامی است' }]}
-          />
+        {/* سیستم چندزبانه */}
+        <TabPane 
+          tab={
+            <span>
+              <GlobalOutlined />
+              سیستم چندزبانه
+            </span>
+          } 
+          key="multilingual"
+        >
+          <Card>
+            <div style={{ textAlign: 'center', padding: '60px 0' }}>
+              <GlobalOutlined style={{ fontSize: '48px', color: '#52c41a', marginBottom: '16px' }} />
+              <Title level={3}>سیستم چندزبانه</Title>
+              <Text type="secondary" style={{ display: 'block', marginBottom: '24px' }}>
+                مدیریت ترجمه خودکار، تشخیص زبان و پشتیبانی از 12 زبان مختلف
+              </Text>
+              <Button 
+                type="primary" 
+                size="large"
+                onClick={() => router.push('/ai/multilingual')}
+              >
+                ورود به پنل چندزبانه
+              </Button>
+            </div>
+          </Card>
+        </TabPane>
 
-          <Row gutter={16}>
-            <Col span={12}>
-              <ProFormSelect
-                name="type"
-                label="نوع دیتاست"
-                rules={[{ required: true, message: 'نوع دیتاست الزامی است' }]}
-                options={[
-                  { label: 'مکالمه', value: 'conversation' },
-                  { label: 'منو', value: 'menu' },
-                  { label: 'سفارشات', value: 'orders' },
-                  { label: 'پشتیبانی', value: 'support' },
-                ]}
-              />
-            </Col>
-            <Col span={12}>
-              <ProFormSelect
-                name="format"
-                label="فرمت فایل"
-                rules={[{ required: true, message: 'فرمت فایل الزامی است' }]}
-                options={[
-                  { label: 'JSON', value: 'json' },
-                  { label: 'CSV', value: 'csv' },
-                  { label: 'TXT', value: 'txt' },
-                ]}
-              />
-            </Col>
-          </Row>
-        </ProForm>
-      </Modal>
+        {/* آنالیتیکس پیشرفته */}
+        <TabPane 
+          tab={
+            <span>
+              <BarChartOutlined />
+              آنالیتیکس پیشرفته
+            </span>
+          } 
+          key="analytics"
+        >
+          <Card>
+            <div style={{ textAlign: 'center', padding: '60px 0' }}>
+              <BarChartOutlined style={{ fontSize: '48px', color: '#722ed1', marginBottom: '16px' }} />
+              <Title level={3}>آنالیتیکس هوش مصنوعی</Title>
+              <Text type="secondary" style={{ display: 'block', marginBottom: '24px' }}>
+                تحلیل عملکرد سیستم، نظارت بر کیفیت پاسخ‌ها و آمار کامل استفاده
+              </Text>
+              <Button 
+                type="primary" 
+                size="large"
+                onClick={() => router.push('/ai/analytics')}
+              >
+                ورود به پنل آنالیتیکس
+              </Button>
+            </div>
+          </Card>
+        </TabPane>
 
-      {/* Add/Edit Prompt Modal */}
+        {/* مدیریت هوشمند مشتریان */}
+        <TabPane 
+          tab={
+            <span>
+              <UserOutlined />
+              مدیریت هوشمند مشتریان
+            </span>
+          } 
+          key="smart-customer"
+        >
+          <Card>
+            <div style={{ textAlign: 'center', padding: '60px 0' }}>
+              <UserOutlined style={{ fontSize: '48px', color: '#fa8c16', marginBottom: '16px' }} />
+              <Title level={3}>مدیریت هوشمند مشتریان</Title>
+              <Text type="secondary" style={{ display: 'block', marginBottom: '24px' }}>
+                تحلیل رفتار مشتریان، شخصی‌سازی تجربه و پیش‌بینی ترک مشتری
+              </Text>
+              <Button 
+                type="primary" 
+                size="large"
+                onClick={() => router.push('/ai/smart-customer')}
+              >
+                ورود به پنل مشتریان هوشمند
+              </Button>
+            </div>
+          </Card>
+        </TabPane>
+
+        {/* بانک دانش */}
+        <TabPane 
+          tab={
+            <span>
+              <BookOutlined />
+              بانک دانش
+            </span>
+          } 
+          key="knowledge"
+        >
+          <Card>
+            <div className="mb-4">
+              <Row gutter={16} align="middle">
+                <Col flex="auto">
+                  <Space>
+                    <Input
+                      placeholder="جستجو در بانک دانش..."
+                      prefix={<SearchOutlined />}
+                      value={searchText}
+                      onChange={(e) => setSearchText(e.target.value)}
+                      onPressEnter={fetchKnowledge}
+                      style={{ width: 300 }}
+                    />
+                    <Select
+                      placeholder="نوع دانش"
+                      value={selectedType}
+                      onChange={setSelectedType}
+                      allowClear
+                      style={{ width: 200 }}
+                    >
+                      {knowledgeTypes.map(type => (
+                        <Select.Option key={type.value} value={type.value}>
+                          {type.label}
+                        </Select.Option>
+                      ))}
+                    </Select>
+                    <Button
+                      type="primary"
+                      icon={<SearchOutlined />}
+                      onClick={fetchKnowledge}
+                    >
+                      جستجو
+                    </Button>
+                  </Space>
+                </Col>
+                <Col>
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => {
+                      setEditingItem(null);
+                      form.resetFields();
+                      setModalVisible(true);
+                    }}
+                  >
+                    افزودن دانش جدید
+                  </Button>
+                </Col>
+              </Row>
+            </div>
+
+            <Table
+              columns={columns}
+              dataSource={knowledgeData}
+              rowKey="id"
+              loading={loading}
+              pagination={{
+                pageSize: 10,
+                showSizeChanger: true,
+                showTotal: (total) => `مجموع ${total} آیتم`
+              }}
+            />
+          </Card>
+        </TabPane>
+
+        {/* تنظیمات */}
+        <TabPane 
+          tab={
+            <span>
+              <SettingOutlined />
+              تنظیمات
+            </span>
+          } 
+          key="settings"
+        >
+          <Card>
+            <div className="mb-4">
+              <Row justify="space-between" align="middle">
+                <Col>
+                  <Title level={4}>تنظیمات عمومی سیستم AI</Title>
+                  <Text type="secondary">
+                    پیکربندی رفتار و قابلیت‌های سیستم هوش مصنوعی
+                  </Text>
+                </Col>
+                <Col>
+                  <Button
+                    type="primary"
+                    icon={<SettingOutlined />}
+                    onClick={() => setSettingsModalVisible(true)}
+                  >
+                    ویرایش تنظیمات
+                  </Button>
+                </Col>
+              </Row>
+            </div>
+
+            <Divider />
+
+            {aiSettings && (
+              <Row gutter={[24, 16]}>
+                <Col span={12}>
+                  <Card size="small" title="وضعیت سیستم">
+                    <Space direction="vertical" style={{ width: '100%' }}>
+                      <div>
+                        <Text strong>وضعیت: </Text>
+                        <Tag color={aiSettings.isEnabled ? 'green' : 'red'}>
+                          {aiSettings.isEnabled ? 'فعال' : 'غیرفعال'}
+                        </Tag>
+                      </div>
+                      <div>
+                        <Text strong>زبان پیشفرض: </Text>
+                        <Tag>{languages.find(l => l.value === aiSettings.defaultLanguage)?.label}</Tag>
+                      </div>
+                      <div>
+                        <Text strong>سبک پاسخ: </Text>
+                        <Tag>{responseStyles.find(s => s.value === aiSettings.responseStyle)?.label}</Tag>
+                      </div>
+                    </Space>
+                  </Card>
+                </Col>
+                <Col span={12}>
+                  <Card size="small" title="قابلیت‌ها">
+                    <Space direction="vertical" style={{ width: '100%' }}>
+                      <div>
+                        <Text strong>سفارش‌دهی: </Text>
+                        <Tag color={aiSettings.enableOrdering ? 'green' : 'red'}>
+                          {aiSettings.enableOrdering ? 'فعال' : 'غیرفعال'}
+                        </Tag>
+                      </div>
+                      <div>
+                        <Text strong>رزرو میز: </Text>
+                        <Tag color={aiSettings.enableReservation ? 'green' : 'red'}>
+                          {aiSettings.enableReservation ? 'فعال' : 'غیرفعال'}
+                        </Tag>
+                      </div>
+                      <div>
+                        <Text strong>استفاده از ایموجی: </Text>
+                        <Tag color={aiSettings.useEmoji ? 'green' : 'red'}>
+                          {aiSettings.useEmoji ? 'فعال' : 'غیرفعال'}
+                        </Tag>
+                      </div>
+                    </Space>
+                  </Card>
+                </Col>
+              </Row>
+            )}
+          </Card>
+        </TabPane>
+      </Tabs>
+
+      {/* مودال افزودن/ویرایش دانش */}
       <Modal
-        title={editingPrompt ? 'ویرایش Prompt' : 'افزودن Prompt جدید'}
-        open={isPromptModalVisible}
-        onCancel={() => setIsPromptModalVisible(false)}
+        title={editingItem ? 'ویرایش دانش' : 'افزودن دانش جدید'}
+        open={modalVisible}
+        onCancel={() => {
+          setModalVisible(false);
+          setEditingItem(null);
+          form.resetFields();
+        }}
         footer={null}
         width={800}
       >
-        <ProForm
-          form={promptForm}
-          onFinish={handleSubmitPrompt}
+        <Form
+          form={form}
           layout="vertical"
-          submitter={{
-            searchConfig: {
-              submitText: editingPrompt ? 'ویرایش' : 'افزودن',
-              resetText: 'لغو',
-            },
-            onReset: () => setIsPromptModalVisible(false),
+          onFinish={handleSave}
+          initialValues={{
+            language: 'fa',
+            isActive: true,
+            priority: 0
           }}
         >
           <Row gutter={16}>
             <Col span={12}>
-              <ProFormText
-                name="name"
-                label="نام Prompt"
-                rules={[{ required: true, message: 'نام Prompt الزامی است' }]}
-              />
+              <Form.Item
+                name="type"
+                label="نوع دانش"
+                rules={[{ required: true, message: 'نوع دانش الزامی است' }]}
+              >
+                <Select placeholder="انتخاب نوع دانش">
+                  {knowledgeTypes.map(type => (
+                    <Select.Option key={type.value} value={type.value}>
+                      {type.label}
+                    </Select.Option>
+                  ))}
+                </Select>
+              </Form.Item>
             </Col>
             <Col span={12}>
-              <ProFormSelect
-                name="category"
-                label="دسته‌بندی"
-                rules={[{ required: true, message: 'دسته‌بندی الزامی است' }]}
-                options={[
-                  { label: 'خدمات مشتری', value: 'customer_service' },
-                  { label: 'دریافت سفارش', value: 'order_taking' },
-                  { label: 'توصیه منو', value: 'menu_recommendation' },
-                  { label: 'عمومی', value: 'general' },
-                ]}
-              />
+              <Form.Item
+                name="language"
+                label="زبان"
+                rules={[{ required: true, message: 'زبان الزامی است' }]}
+              >
+                <Select>
+                  {languages.map(lang => (
+                    <Select.Option key={lang.value} value={lang.value}>
+                      {lang.label}
+                    </Select.Option>
+                  ))}
+                </Select>
+              </Form.Item>
             </Col>
           </Row>
 
-          <ProFormTextArea
-            name="content"
-            label="محتوای Prompt"
-            rules={[{ required: true, message: 'محتوای Prompt الزامی است' }]}
-            fieldProps={{
-              rows: 8,
-              placeholder: 'شما یک دستیار هوشمند رستوران هستید که به مشتریان کمک می‌کنید...'
-            }}
-          />
+          <Form.Item
+            name="title"
+            label="عنوان (اختیاری)"
+          >
+            <Input placeholder="عنوان دانش..." />
+          </Form.Item>
 
-          <ProFormSwitch
-            name="isActive"
-            label="فعال"
-            tooltip="آیا این Prompt فعال باشد؟"
-          />
-        </ProForm>
+          <Form.Item
+            name="data"
+            label="محتوای دانش"
+            rules={[{ required: true, message: 'محتوای دانش الزامی است' }]}
+          >
+            <TextArea
+              rows={8}
+              placeholder="محتوای دانش را وارد کنید..."
+            />
+          </Form.Item>
+
+          <Row gutter={16}>
+            <Col span={8}>
+              <Form.Item
+                name="priority"
+                label="اولویت"
+              >
+                <InputNumber min={0} max={100} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item
+                name="version"
+                label="نسخه"
+              >
+                <Input placeholder="1.0" />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item
+                name="isActive"
+                label="وضعیت"
+                valuePropName="checked"
+              >
+                <Switch checkedChildren="فعال" unCheckedChildren="غیرفعال" />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <div style={{ textAlign: 'right', marginTop: 16 }}>
+            <Space>
+              <Button onClick={() => {
+                setModalVisible(false);
+                setEditingItem(null);
+                form.resetFields();
+              }}>
+                انصراف
+              </Button>
+              <Button type="primary" htmlType="submit">
+                {editingItem ? 'ویرایش' : 'افزودن'}
+              </Button>
+            </Space>
+          </div>
+        </Form>
+      </Modal>
+
+      {/* مودال تنظیمات AI */}
+      <Modal
+        title="تنظیمات سیستم هوش مصنوعی"
+        open={settingsModalVisible}
+        onCancel={() => setSettingsModalVisible(false)}
+        footer={null}
+        width={600}
+      >
+        <Form
+          form={settingsForm}
+          layout="vertical"
+          onFinish={handleSaveSettings}
+        >
+          <Form.Item
+            name="isEnabled"
+            label="وضعیت سیستم"
+            valuePropName="checked"
+          >
+            <Switch checkedChildren="فعال" unCheckedChildren="غیرفعال" />
+          </Form.Item>
+
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item
+                name="defaultLanguage"
+                label="زبان پیشفرض"
+                rules={[{ required: true, message: 'زبان پیشفرض الزامی است' }]}
+              >
+                <Select>
+                  {languages.map(lang => (
+                    <Select.Option key={lang.value} value={lang.value}>
+                      {lang.label}
+                    </Select.Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                name="responseStyle"
+                label="سبک پاسخ"
+                rules={[{ required: true, message: 'سبک پاسخ الزامی است' }]}
+              >
+                <Select>
+                  {responseStyles.map(style => (
+                    <Select.Option key={style.value} value={style.value}>
+                      {style.label}
+                    </Select.Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Form.Item
+            name="supportedLanguages"
+            label="زبان‌های پشتیبانی شده"
+          >
+            <Select mode="multiple" placeholder="انتخاب زبان‌ها">
+              {languages.map(lang => (
+                <Select.Option key={lang.value} value={lang.value}>
+                  {lang.label}
+                </Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+
+          <Divider />
+
+          <Title level={5}>قابلیت‌های سیستم</Title>
+          
+          <Form.Item
+            name="enableOrdering"
+            label="سفارش‌دهی"
+            valuePropName="checked"
+          >
+            <Switch checkedChildren="فعال" unCheckedChildren="غیرفعال" />
+          </Form.Item>
+
+          <Form.Item
+            name="enableReservation"
+            label="رزرو میز"
+            valuePropName="checked"
+          >
+            <Switch checkedChildren="فعال" unCheckedChildren="غیرفعال" />
+          </Form.Item>
+
+          <Form.Item
+            name="useEmoji"
+            label="استفاده از ایموجی"
+            valuePropName="checked"
+          >
+            <Switch checkedChildren="فعال" unCheckedChildren="غیرفعال" />
+          </Form.Item>
+
+          <div style={{ textAlign: 'right', marginTop: 16 }}>
+            <Space>
+              <Button onClick={() => setSettingsModalVisible(false)}>
+                انصراف
+              </Button>
+              <Button type="primary" htmlType="submit">
+                ذخیره تنظیمات
+              </Button>
+            </Space>
+          </div>
+        </Form>
       </Modal>
     </div>
-  )
+  );
 }

@@ -1,691 +1,479 @@
 // ===============================================
-// 🎯 انواع TypeScript برای مدیریت تیم و شیفت‌بندی
+// 🎯 انواع TypeScript برای مدیریت پرسنل و دسترسی‌ها  
 // ===============================================
 
-// نوع کارمند
-export interface TeamMember {
-  id: string;
-  personalInfo: PersonalInfo;
-  workInfo: WorkInfo;
-  shiftSchedule: ShiftSchedule;
-  performance: PerformanceMetrics;
-  permissions: string[];
-  status: EmployeeStatus;
-  createdAt: Date;
-  updatedAt: Date;
-}
+// وضعیت پرسنل
+export type EmployeeStatus = 'active' | 'inactive' | 'on-leave' | 'terminated';
 
-// اطلاعات شخصی
-export interface PersonalInfo {
-  firstName: string;
-  lastName: string;
-  nationalId: string;
-  email: string;
-  phone: string;
-  avatar?: string;
-  address: Address;
-  emergencyContact: EmergencyContact;
-  dateOfBirth: Date;
-  maritalStatus: 'single' | 'married' | 'divorced' | 'widowed';
-  education: string;
-  documents: Document[];
-}
-
-// آدرس
-export interface Address {
-  street: string;
-  city: string;
-  state: string;
-  postalCode: string;
-  country: string;
-}
+// نوع قرارداد کاری
+export type WorkType = 'full-time' | 'part-time' | 'contract';
 
 // تماس اضطراری
 export interface EmergencyContact {
   name: string;
   phone: string;
   relation: string;
-  address?: string;
 }
 
-// مدارک
-export interface Document {
-  id: string;
-  type: 'nationalCard' | 'resume' | 'certificate' | 'healthCard' | 'other';
-  name: string;
-  url: string;
-  uploadDate: Date;
+// اطلاعات شخصی (فرم)
+export interface PersonalInfoForm {
+  firstName: string;
+  lastName: string;
+  nationalId: string;
+  email?: string;
+  phone: string;
+  address: string;
+  emergencyContact: EmergencyContact;
+  birthDate: Date;
 }
 
-// اطلاعات کاری
-export interface WorkInfo {
-  employeeCode: string;
-  hireDate: Date;
-  department: Department;
+// اطلاعات شغلی (فرم)
+export interface WorkInfoForm {
+  department: string;
   position: string;
-  role: EmployeeRole;
-  salary: SalaryInfo;
-  workType: 'fullTime' | 'partTime' | 'contract' | 'intern';
-  directManager?: string; // ID مدیر مستقیم
+  hireDate: Date;
+  salary?: number;
+  workType: WorkType;
 }
 
-// بخش کاری
-export type Department = 
-  | 'kitchen' 
-  | 'service' 
-  | 'cashier' 
-  | 'delivery' 
-  | 'management' 
-  | 'security' 
-  | 'cleaning'
-  | 'reception';
-
-// اطلاعات حقوق
-export interface SalaryInfo {
-  baseSalary: number;
-  hourlyRate?: number;
-  overtimeRate?: number;
-  bonuses: number;
-  deductions: number;
-  currency: 'IRR' | 'USD';
-  paymentMethod: 'cash' | 'bank' | 'check';
-  bankAccount?: string;
+// مدارک آپلود شده
+export interface UploadedDocuments {
+  nationalCard?: string;
+  birthCertificate?: string;
+  photo?: string;
+  guaranteeCheck?: string;
+  resume?: string;
+  other?: string[];
 }
 
-// برنامه شیفت
-export interface ShiftSchedule {
+// اطلاعات شخصی (کامل)
+export interface PersonalInfo extends PersonalInfoForm {
+  avatar?: string;
+}
+
+// اطلاعات شغلی (کامل)
+export interface WorkInfo extends WorkInfoForm {
+  employeeCode: string;
+}
+
+// فرم پرسنل
+export interface PersonnelForm {
+  personalInfo: PersonalInfoForm;
+  workInfo: WorkInfoForm;
+  documents?: UploadedDocuments;
+}
+
+// پرسنل کامل
+export interface Personnel {
   id: string;
-  employeeId: string;
-  type: ShiftType;
-  pattern: ShiftPattern;
-  workDays: WorkDay[];
-  startDate: Date;
-  endDate?: Date;
+  personalInfo: PersonalInfo;
+  workInfo: WorkInfo;
+  documents: UploadedDocuments;
+  roleId?: string;
+  status: EmployeeStatus;
+  createdAt: Date;
+  updatedAt: Date;
+  username?: string;
+  email?: string;
+  roles?: string[];
+}
+
+// ===============================================
+// 🎭 نقش‌ها و دسترسی‌ها
+// ===============================================
+
+// دسترسی
+export interface Permission {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+}
+
+// دسته‌بندی دسترسی‌ها
+export interface PermissionCategory {
+  id: string;
+  name: string;
+  description: string;
+  permissions: Permission[];
+}
+
+// نقش
+export interface Role {
+  id: string;
+  name: string;
+  department: string;
+  description: string;
+  permissions: string[];
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
 
-// نوع شیفت
-export type ShiftType = 
-  | 'fixed_daily'      // روزانه ثابت
-  | 'rotating'         // چرخشی
-  | 'weekly_pattern'   // الگو هفتگی
-  | 'monthly_pattern'  // الگو ماهانه
-  | 'custom';          // سفارشی
-
-// الگوی شیفت
-export interface ShiftPattern {
-  id: string;
+// فرم نقش
+export interface RoleForm {
   name: string;
-  description?: string;
-  
-  // تنظیمات زمانی پایه
-  defaultStartTime: string;     // "08:00"
-  defaultEndTime: string;       // "16:00"
-  breakDuration: number;        // دقیقه استراحت
-  
-  // تنظیمات چرخش
-  repeatCycle: number;          // تعداد روز تکرار (برای چرخشی)
-  workDaysInCycle: number;      // تعداد روز کاری در هر چرخه
-  restDaysInCycle: number;      // تعداد روز استراحت در هر چرخه
-  
-  // تنظیمات اضافه کاری
-  allowOvertime: boolean;
-  maxOvertimeHours: number;
-  overtimeMultiplier: number;   // ضریب اضافه کاری
-  
-  // محدودیت‌های کاری
-  minRestBetweenShifts: number; // حداقل ساعت استراحت بین شیفت‌ها
-  maxConsecutiveDays: number;   // حداکثر روزهای متوالی کار
-  
-  // رنگ نمایش در تقویم
-  color?: string;
-}
-
-// روز کاری
-export interface WorkDay {
-  dayOfWeek: 0 | 1 | 2 | 3 | 4 | 5 | 6; // 0 = یکشنبه
-  startTime: string; // HH:mm
-  endTime: string;   // HH:mm
-  breakDuration: number; // دقیقه
-  isWorkDay: boolean;
-  overtime?: OvertimeInfo;
-}
-
-// اطلاعات اضافه کاری
-export interface OvertimeInfo {
-  maxHours: number;
-  rate: number; // ضریب اضافه کاری
-  autoApprove: boolean;
-}
-
-// شیفت روزانه
-export interface DailyShift {
-  id: string;
-  employeeId: string;
-  scheduleId: string;
-  date: Date;
-  startTime: string;
-  endTime: string;
-  breakDuration: number;
-  actualStartTime?: string;
-  actualEndTime?: string;
-  actualBreakDuration?: number;
-  status: ShiftStatus;
-  notes?: string;
-  overtime?: number; // ساعت اضافه کاری
-  checkedInBy?: string; // ID کسی که چک‌این کرده
-  checkedOutBy?: string; // ID کسی که چک‌اوت کرده
-}
-
-// وضعیت شیفت
-export type ShiftStatus = 
-  | 'scheduled'   // برنامه‌ریزی شده
-  | 'started'     // شروع شده
-  | 'break'       // استراحت
-  | 'completed'   // تکمیل شده
-  | 'absent'      // غایب
-  | 'late'        // تأخیر
-  | 'early_leave' // ترک زودهنگام
-  | 'sick_leave'  // مرخصی استعلاجی
-  | 'vacation';   // مرخصی
-
-// نقش کارمند
-export interface EmployeeRole {
-  id: string;
-  name: string;
-  displayName: string;
-  department: Department;
-  permissions: string[];
-  level: number; // 1: مدیر، 2: سرپرست، 3: کارمند عادی، 4: کارآموز
+  department: string;
   description: string;
-  responsibilities: string[];
+  permissions: string[];
+}
+
+// تخصیص نقش
+export interface RoleAssignment {
+  id: string;
+  personnelId: string;
+  roleId: string;
+  assignedAt: Date;
+  assignedBy: string;
+  isActive: boolean;
+  expiresAt?: Date;
+}
+
+// ===============================================
+// 🏢 بخش‌ها و سازمان
+// ===============================================
+
+export interface Department {
+  id: string;
+  name: string;
+  description: string;
+  managerId?: string;
+  isActive: boolean;
+}
+
+export interface Position {
+  id: string;
+  title: string;
+  departmentId: string;
+  description: string;
   requirements: string[];
-  maxMembers?: number; // حداکثر تعداد اعضا برای این نقش
   isActive: boolean;
 }
 
 // ===============================================
-// 🔐 سیستم مدیریت کاربران و دسترسی‌ها
+// 📊 آمار و گزارشات
 // ===============================================
 
-// کاربر سیستم
+export interface PersonnelStats {
+  total: number;
+  active: number;
+  inactive: number;
+  onLeave: number;
+  newHires: number;
+  byDepartment: { [key: string]: number };
+  byRole: { [key: string]: number };
+}
+
+export interface RoleStats {
+  total: number;
+  active: number;
+  inactive: number;
+  byDepartment: { [key: string]: number };
+}
+
+// ===============================================
+// 🔍 جستجو و فیلتر
+// ===============================================
+
+export interface PersonnelFilter {
+  search?: string;
+  department?: string;
+  role?: string;
+  status?: EmployeeStatus;
+  hireDate?: {
+    from?: Date;
+    to?: Date;
+  };
+}
+
+export interface RoleFilter {
+  search?: string;
+  department?: string;
+  level?: number;
+  isActive?: boolean;
+}
+
+// ===============================================
+// 📝 فرم‌ها و UI
+// ===============================================
+
+export type ModalMode = 'create' | 'edit' | 'view';
+export type ActiveTab = 'personnel' | 'roles' | 'assignments';
+
+export interface TableState {
+  loading: boolean;
+  pagination: {
+    current: number;
+    pageSize: number;
+    total: number;
+  };
+  sorter: {
+    field?: string;
+    order?: 'ascend' | 'descend';
+  };
+  filters: any;
+}
+
+// ===============================================
+// 🔐 دسترسی‌های سیستم
+// ===============================================
+
+export const PERMISSION_CATEGORIES: PermissionCategory[] = [
+  {
+    id: 'dashboard',
+    name: 'داشبورد و آمار',
+    description: 'دسترسی به داشبورد و مشاهده آمار کلی',
+    permissions: [
+      { id: 'dashboard_view', name: 'مشاهده داشبورد', category: 'dashboard', description: 'دسترسی به صفحه اصلی داشبورد' },
+      { id: 'dashboard_stats_view', name: 'مشاهده آمار', category: 'dashboard', description: 'مشاهده آمار فروش و عملکرد' },
+      { id: 'dashboard_stats_export', name: 'خروجی آمار', category: 'dashboard', description: 'دانلود گزارشات آماری' },
+      { id: 'dashboard_analytics_view', name: 'تحلیل داده‌ها', category: 'dashboard', description: 'دسترسی به تحلیل‌های پیشرفته' }
+    ]
+  },
+  {
+    id: 'orders',
+    name: 'مدیریت سفارشات',
+    description: 'مدیریت سفارشات مشتریان',
+    permissions: [
+      { id: 'orders_view', name: 'مشاهده سفارشات', category: 'orders', description: 'مشاهده لیست سفارشات' },
+      { id: 'orders_create', name: 'ایجاد سفارش', category: 'orders', description: 'ثبت سفارش جدید' },
+      { id: 'orders_edit', name: 'ویرایش سفارش', category: 'orders', description: 'تغییر جزئیات سفارش' },
+      { id: 'orders_cancel', name: 'لغو سفارش', category: 'orders', description: 'لغو سفارشات' },
+      { id: 'orders_customer_info', name: 'اطلاعات مشتری', category: 'orders', description: 'مشاهده اطلاعات شخصی مشتری' },
+      { id: 'orders_history_view', name: 'تاریخچه سفارشات', category: 'orders', description: 'مشاهده سوابق سفارشات مشتری' }
+    ]
+  },
+  {
+    id: 'cashier',
+    name: 'صندوق و پرداخت',
+    description: 'مدیریت پرداخت‌ها و صندوق',
+    permissions: [
+      { id: 'cashier_access', name: 'دسترسی به صندوق', category: 'cashier', description: 'ورود به سیستم صندوق' },
+      { id: 'cashier_payment_process', name: 'پردازش پرداخت', category: 'cashier', description: 'انجام تراکنش‌های مالی' },
+      { id: 'cashier_invoice_issue', name: 'صدور فاکتور', category: 'cashier', description: 'چاپ و صدور فاکتور' },
+      { id: 'cashier_daily_stats', name: 'آمار روزانه', category: 'cashier', description: 'مشاهده گزارش روزانه صندوق' },
+      { id: 'cashier_discounts', name: 'مدیریت تخفیف', category: 'cashier', description: 'اعمال و مدیریت تخفیفات' }
+    ]
+  },
+  {
+    id: 'kitchen',
+    name: 'آشپزخانه',
+    description: 'مدیریت آشپزخانه و تولید',
+    permissions: [
+      { id: 'kitchen_orders_view', name: 'سفارشات آشپزخانه', category: 'kitchen', description: 'مشاهده سفارشات در صف آشپزخانه' },
+      { id: 'kitchen_status_update', name: 'بروزرسانی وضعیت', category: 'kitchen', description: 'تغییر وضعیت آماده‌سازی غذا' },
+      { id: 'kitchen_queue_manage', name: 'مدیریت صف', category: 'kitchen', description: 'مدیریت اولویت‌بندی سفارشات' },
+      { id: 'kitchen_inventory_view', name: 'موجودی مواد', category: 'kitchen', description: 'مشاهده موجودی مواد اولیه' }
+    ]
+  },
+  {
+    id: 'customers',
+    name: 'مدیریت مشتریان',
+    description: 'مدیریت اطلاعات و روابط مشتریان',
+    permissions: [
+      { id: 'customers_view', name: 'مشاهده مشتریان', category: 'customers', description: 'مشاهده لیست مشتریان' },
+      { id: 'customers_create', name: 'ایجاد مشتری', category: 'customers', description: 'ثبت مشتری جدید' },
+      { id: 'customers_edit', name: 'ویرایش مشتری', category: 'customers', description: 'تغییر اطلاعات مشتری' },
+      { id: 'customers_history', name: 'تاریخچه خرید', category: 'customers', description: 'مشاهده سوابق خرید مشتری' },
+      { id: 'customers_loyalty', name: 'برنامه وفاداری', category: 'customers', description: 'مدیریت امتیازات و جوایز' }
+    ]
+  },
+  {
+    id: 'menu',
+    name: 'مدیریت منو',
+    description: 'مدیریت منو و محصولات',
+    permissions: [
+      { id: 'menu_view', name: 'مشاهده منو', category: 'menu', description: 'مشاهده منو و محصولات' },
+      { id: 'menu_items_add', name: 'اضافه کردن محصول', category: 'menu', description: 'افزودن غذا و نوشیدنی جدید' },
+      { id: 'menu_prices_edit', name: 'ویرایش قیمت', category: 'menu', description: 'تغییر قیمت محصولات' },
+      { id: 'menu_categories_manage', name: 'مدیریت دسته‌بندی', category: 'menu', description: 'ایجاد و ویرایش دسته‌بندی‌ها' },
+      { id: 'menu_inventory_set', name: 'تنظیم موجودی', category: 'menu', description: 'تعیین وضعیت موجودی محصولات' }
+    ]
+  },
+  {
+    id: 'marketing',
+    name: 'بازاریابی و تبلیغات',
+    description: 'مدیریت بازاریابی و تبلیغات',
+    permissions: [
+      { id: 'marketing_campaigns_create', name: 'ایجاد کمپین', category: 'marketing', description: 'ایجاد کمپین تبلیغاتی' },
+      { id: 'marketing_coupons_manage', name: 'مدیریت کوپن', category: 'marketing', description: 'ایجاد و مدیریت کوپن‌های تخفیف' },
+      { id: 'marketing_analytics', name: 'تحلیل بازاریابی', category: 'marketing', description: 'تحلیل عملکرد کمپین‌ها' },
+      { id: 'marketing_social_media', name: 'شبکه‌های اجتماعی', category: 'marketing', description: 'مدیریت حضور در شبکه‌های اجتماعی' }
+    ]
+  },
+  {
+    id: 'ai',
+    name: 'هوش مصنوعی',
+    description: 'سیستم‌های هوش مصنوعی',
+    permissions: [
+      { id: 'ai_training_access', name: 'آموزش AI', category: 'ai', description: 'دسترسی به آموزش هوش مصنوعی' },
+      { id: 'ai_customer_analysis', name: 'تحلیل مشتری', category: 'ai', description: 'تحلیل رفتار مشتریان با AI' },
+      { id: 'ai_sales_prediction', name: 'پیش‌بینی فروش', category: 'ai', description: 'پیش‌بینی فروش با هوش مصنوعی' },
+      { id: 'ai_chatbot_manage', name: 'مدیریت چت‌بات', category: 'ai', description: 'تنظیم و مدیریت چت‌بات' }
+    ]
+  }
+];
+
+// لیست تمام دسترسی‌ها
+export const ALL_PERMISSIONS = PERMISSION_CATEGORIES.flatMap(category => 
+  category.permissions.map(permission => permission.id)
+);
+
+export type PermissionId = typeof ALL_PERMISSIONS[number];
+
+// ===============================================
+// 🔄 Types منسوخ شده برای سازگاری با فایل‌های قدیمی
+// ===============================================
+
+// @deprecated - استفاده از Personnel کنید
+export interface TeamMember {
+  id: string;
+  personalInfo: {
+    firstName: string;
+    lastName: string;
+    nationalId: string;
+    email?: string;
+    phone: string;
+    avatar?: string;
+    address?: {
+      street: string;
+      city: string;
+      postalCode: string;
+    };
+    emergencyContact: {
+      name: string;
+      phone: string;
+      relation: string;
+    };
+    birthDate: Date;
+  };
+  workInfo: {
+    employeeCode: string;
+    department: string;
+    position: string;
+    role: {
+      id: string;
+      name: string;
+      displayName: string;
+      permissions: string[];
+    };
+    hireDate: Date;
+    salary?: number;
+    workType: WorkType;
+    shiftPattern?: string;
+  };
+  status: EmployeeStatus;
+  createdAt: Date;
+  updatedAt: Date;
+  documents?: {
+    nationalCard?: string;
+    photo?: string;
+    resume?: string;
+  };
+}
+
+// @deprecated - استفاده از Role کنید  
+export interface EmployeeRole {
+  id: string;
+  name: string;
+  displayName: string;
+  department: string;
+  permissions: string[];
+  level: number;
+  isActive: boolean;
+  description?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// @deprecated - حذف شده
+export interface ShiftSchedule {
+  id: string;
+  employeeId: string;
+  date: Date;
+  startTime: string;
+  endTime: string;
+  break?: string;
+  notes?: string;
+  type?: string;
+  pattern?: string;
+  workDays?: string[];
+  startDate?: Date;
+  endDate?: Date;
+}
+
+// @deprecated - حذف شده
+export interface DailyShift {
+  id: string;
+  date: Date;
+  shifts: ShiftSchedule[];
+}
+
+// @deprecated - استفاده از Personnel statistics کنید
+export interface TeamStats {
+  totalEmployees: number;
+  activeEmployees: number;
+  onLeaveEmployees: number;
+  departments: { [key: string]: number };
+}
+
+// @deprecated - استفاده از PersonnelForm کنید
+export interface TeamMemberForm {
+  name: string;
+  email: string;
+  role: string;
+  department: string;
+}
+
+// @deprecated - حذف شده
+export interface ShiftScheduleForm {
+  employeeId: string;
+  date: Date;
+  startTime: string;
+  endTime: string;
+  break?: string;
+  notes?: string;
+  type?: string;
+  pattern?: string;
+  workDays?: string[];
+  startDate?: Date;
+  endDate?: Date;
+}
+
+// @deprecated - استفاده از RoleForm کنید
+export interface EmployeeRoleForm {
+  name: string;
+  department: string;
+  permissions: string[];
+  level: number;
+}
+
+// @deprecated - استفاده از PersonnelFilter کنید
+export interface TeamFilter {
+  department?: string;
+  role?: string;
+  status?: EmployeeStatus;
+  search?: string;
+}
+
+// @deprecated - حذف شده
+export interface ShiftFilter {
+  date?: Date;
+  employee?: string;
+  department?: string;
+}
+
+// @deprecated - استفاده از Personnel کنید
 export interface SystemUser {
   id: string;
   username: string;
   email: string;
   fullName: string;
-  avatar?: string;
-  password?: string; // فقط در زمان ایجاد
-  employeeId?: string | null; // ارتباط با کارمند
   roles: string[];
+  permissions: string[];
   isActive: boolean;
   lastLogin?: Date;
-  settings?: {
-    language: string;
-    theme: string;
-    notifications: {
-      email: boolean;
-      push: boolean;
-      sms: boolean;
-    };
-  };
   createdAt: Date;
   updatedAt: Date;
-}
-
-// نقش کاربری
-export interface UserRole {
-  id: string;
-  name: string;
-  displayName: string;
-  description?: string;
-  permissions: UserPermission[];
-  department?: Department;
-  level: number; // 1=Super Admin, 2=Admin, 3=Manager, 4=Employee
-  isSystemRole: boolean; // آیا نقش سیستمی است
-  isActive: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-// Define Permission as string type
-export type Permission = string;
-
-// دسترسی کاربری
-export interface UserPermission {
-  id: string;
-  resource: string;     // نام منبع (orders, menu, staff, etc.)
-  action: PermissionAction;
-  scope: PermissionScope;
-  conditions?: PermissionCondition[];
-}
-
-// عمل دسترسی
-export type PermissionAction = 
-  | 'create'   // ایجاد
-  | 'read'     // خواندن
-  | 'update'   // ویرایش
-  | 'delete'   // حذف
-  | 'execute'  // اجرا
-  | 'approve'  // تأیید
-  | 'export'   // خروجی
-  | 'print';   // چاپ
-
-// محدوده دسترسی
-export type PermissionScope = 
-  | 'all'        // همه
-  | 'department' // بخش خودی
-  | 'own'        // فقط خودی
-  | 'team'       // تیم خودی
-  | 'branch';    // شعبه خودی
-
-// شرایط دسترسی
-export interface PermissionCondition {
-  field: string;
-  operator: 'equals' | 'not_equals' | 'greater' | 'less' | 'contains' | 'in';
-  value: any;
-}
-
-// منابع سیستم
-export const SYSTEM_RESOURCES = {
-  // منوی اصلی
-  dashboard: 'داشبورد',
-  orders: 'سفارشات',
-  menu: 'منو',
-  customers: 'مشتریان',
-  cashier: 'صندوق',
-  kitchen: 'آشپزخانه',
-  delivery: 'تحویل',
-  reservation: 'رزرو',
-  tables: 'میزها',
-  inventory: 'انبار',
-  
-  // مدیریت تیم
-  'team-management': 'مدیریت تیم',
-  'team-members': 'اعضای تیم',
-  'team-roles': 'نقش‌های تیم',
-  'team-schedules': 'شیفت‌بندی',
-  'team-analytics': 'آمار تیم',
-  
-  // سایر بخش‌ها
-  loyalty: 'وفاداری',
-  marketing: 'بازاریابی',
-  analytics: 'آنالیتیکس',
-  integrations: 'یکپارچه‌سازی',
-  'ai-training': 'آموزش هوش مصنوعی',
-  security: 'امنیت',
-  support: 'پشتیبانی',
-  settings: 'تنظیمات',
-  
-  // مدیریت سیستم
-  'user-management': 'مدیریت کاربران',
-  'role-management': 'مدیریت نقش‌ها',
-  'permission-management': 'مدیریت دسترسی‌ها',
-  'system-logs': 'لاگ‌های سیستم',
-  'backup-restore': 'پشتیبان‌گیری'
-} as const;
-
-// نقش‌های پیش‌فرض سیستم
-export const DEFAULT_SYSTEM_ROLES: Omit<UserRole, 'id' | 'createdAt' | 'updatedAt'>[] = [
-  {
-    name: 'super_admin',
-    displayName: 'مدیر ارشد سیستم',
-    description: 'دسترسی کامل به تمام بخش‌های سیستم',
-    permissions: [], // همه دسترسی‌ها
-    level: 1,
-    isSystemRole: true,
-    isActive: true
-  },
-  {
-    name: 'restaurant_manager',
-    displayName: 'مدیر رستوران',
-    description: 'مدیریت کلی رستوران',
-    permissions: [],
-    level: 2,
-    isSystemRole: true,
-    isActive: true
-  },
-  {
-    name: 'kitchen_manager',
-    displayName: 'سرپرست آشپزخانه',
-    description: 'مدیریت آشپزخانه و منو',
-    department: 'kitchen',
-    permissions: [],
-    level: 3,
-    isSystemRole: true,
-    isActive: true
-  },
-  {
-    name: 'service_manager',
-    displayName: 'سرپرست سرویس',
-    description: 'مدیریت سرویس و گارسون‌ها',
-    department: 'service',
-    permissions: [],
-    level: 3,
-    isSystemRole: true,
-    isActive: true
-  },
-  {
-    name: 'cashier_operator',
-    displayName: 'اپراتور صندوق',
-    description: 'مدیریت صندوق و پرداخت‌ها',
-    department: 'cashier',
-    permissions: [],
-    level: 4,
-    isSystemRole: true,
-    isActive: true
-  }
-];
-
-// گروه‌بندی دسترسی‌ها برای نمایش بهتر
-export const PERMISSION_GROUPS = {
-  'سفارشات': ['orders'],
-  'منو و غذا': ['menu', 'kitchen'],
-  'مشتریان': ['customers', 'loyalty'],
-  'مالی': ['cashier', 'analytics'],
-  'عملیات': ['delivery', 'reservation', 'tables'],
-  'انبار': ['inventory'],
-  'مدیریت تیم': ['team-management', 'team-members', 'team-roles', 'team-schedules'],
-  'بازاریابی': ['marketing'],
-  'سیستم': ['settings', 'user-management', 'security', 'system-logs']
-};
-
-// مجوز دسترسی کامل
-export interface PermissionFull {
-  id: string;
-  resource: string; // منبع (menu, orders, customers, etc.)
-  action: PermissionActionSecond; // عمل
-  conditions?: PermissionConditionSecond[]; // شرایط
-  department?: Department; // محدود به بخش خاص
-}
-
-// عمل مجاز - تعریف دوم
-export type PermissionActionSecond = 
-  | 'create' 
-  | 'read' 
-  | 'update' 
-  | 'delete' 
-  | 'approve' 
-  | 'reject' 
-  | 'export' 
-  | 'import' 
-  | 'manage';
-
-// شرایط مجوز دوم
-export interface PermissionConditionSecond {
-  field: string;
-  operator: 'equals' | 'not_equals' | 'in' | 'not_in' | 'greater_than' | 'less_than';
-  value: any;
-}
-
-// وضعیت کارمند
-export type EmployeeStatus = 
-  | 'active'      // فعال
-  | 'inactive'    // غیرفعال
-  | 'suspended'   // تعلیق
-  | 'terminated'  // اخراج
-  | 'resigned'    // استعفا
-  | 'retired'     // بازنشسته
-  | 'on_leave';   // مرخصی
-
-// معیارهای عملکرد
-export interface PerformanceMetrics {
-  attendanceRate: number; // درصد حضور
-  punctualityScore: number; // امتیاز وقت‌شناسی
-  customerRating: number; // رضایت مشتری
-  productivityScore: number; // امتیاز بهره‌وری
-  teamworkRating: number; // کار تیمی
-  lastEvaluation: Date;
-  evaluations: PerformanceEvaluation[];
-}
-
-// ارزیابی عملکرد
-export interface PerformanceEvaluation {
-  id: string;
-  employeeId: string;
-  evaluatorId: string;
-  period: {
-    startDate: Date;
-    endDate: Date;
-  };
-  scores: {
-    attendance: number;
-    punctuality: number;
-    productivity: number;
-    teamwork: number;
-    customerService: number;
-    overall: number;
-  };
-  comments: string;
-  goals: string[];
-  achievements: string[];
-  improvements: string[];
-  date: Date;
-}
-
-// آمار تیم
-export interface TeamStats {
-  totalEmployees: number;
-  activeEmployees: number;
-  onLeaveEmployees: number;
-  totalSalary: number;
-  averagePerformance: number;
-  departmentStats: DepartmentStats[];
-  shiftCoverage: ShiftCoverage[];
-  topPerformers: TeamMember[];
-  attendanceRate: number;
-  turnoverRate: number;
-}
-
-// آمار بخش
-export interface DepartmentStats {
-  department: Department;
-  employeeCount: number;
-  averageSalary: number;
-  averagePerformance: number;
-  attendanceRate: number;
-}
-
-// پوشش شیفت
-export interface ShiftCoverage {
-  date: Date;
-  shifts: {
-    morning: number;
-    evening: number;
-    night: number;
-  };
-  totalRequired: number;
-  totalScheduled: number;
-  coverageRate: number;
-}
-
-// فرم‌های Store (اولیه)
-export interface TeamMemberForm {
-  personalInfo: Omit<PersonalInfo, 'documents'>;
-  workInfo: Omit<WorkInfo, 'employeeCode' | 'role'>;
-  roleId: string;
-  permissions?: string[];
-}
-
-export interface ShiftScheduleForm {
-  employeeId: string;
-  type: ShiftType;
-  pattern: Omit<ShiftPattern, 'id'>;
-  workDays: WorkDay[];
-  startDate: Date;
-  endDate?: Date;
-}
-
-// فرم کاربر سیستم
-export interface SystemUserForm {
-  username: string;
-  email: string;
-  password?: string;
-  teamMemberId: string;
-  roleIds: string[];
-  isActive: boolean;
-  mustChangePassword: boolean;
-}
-
-// فرم نقش کاربری
-export interface UserRoleForm {
-  name: string;
-  displayName: string;
-  description?: string;
-  department?: Department;
-  level: number;
-  permissionIds: string[];
-  isActive: boolean;
-}
-
-export interface EmployeeRoleForm {
-  name: string;
-  displayName: string;
-  department: Department;
-  permissions: string[];
-  level: number;
-  description: string;
-  responsibilities: string[];
-  requirements: string[];
-}
-
-// فیلترها
-export interface TeamFilter {
-  department?: Department;
-  status?: EmployeeStatus;
-  role?: string;
-  hireDate?: {
-    from: Date;
-    to: Date;
-  };
-  performance?: {
-    min: number;
-    max: number;
-  };
-}
-
-export interface ShiftFilter {
-  employeeId?: string;
-  department?: Department;
-  date?: {
-    from: Date;
-    to: Date;
-  };
-  status?: ShiftStatus;
-  type?: ShiftType;
-}
-
-// Constants
-export const DEPARTMENT_LABELS: Record<Department, string> = {
-  kitchen: 'آشپزخانه',
-  service: 'سرویس',
-  cashier: 'صندوق',
-  delivery: 'تحویل',
-  management: 'مدیریت',
-  security: 'امنیت',
-  cleaning: 'نظافت',
-  reception: 'پذیرش'
-};
-
-export const SHIFT_TYPE_LABELS: Record<ShiftType, string> = {
-  fixed_daily: 'روزانه ثابت',
-  rotating: 'چرخشی',
-  weekly_pattern: 'الگو هفتگی',
-  monthly_pattern: 'الگو ماهانه',
-  custom: 'سفارشی'
-};
-
-export const SHIFT_STATUS_LABELS: Record<ShiftStatus, string> = {
-  scheduled: 'برنامه‌ریزی شده',
-  started: 'شروع شده',
-  break: 'استراحت',
-  completed: 'تکمیل شده',
-  absent: 'غایب',
-  late: 'تأخیر',
-  early_leave: 'ترک زودهنگام',
-  sick_leave: 'مرخصی استعلاجی',
-  vacation: 'مرخصی'
-};
-
-export const EMPLOYEE_STATUS_LABELS: Record<EmployeeStatus, string> = {
-  active: 'فعال',
-  inactive: 'غیرفعال',
-  suspended: 'تعلیق',
-  terminated: 'اخراج',
-  resigned: 'استعفا',
-  retired: 'بازنشسته',
-  on_leave: 'مرخصی'
-};
-
-// نقش‌های پیش‌فرض
-export const DEFAULT_ROLES: EmployeeRole[] = [
-  {
-    id: 'kitchen_chef',
-    name: 'chef',
-    displayName: 'سرآشپز',
-    department: 'kitchen',
-    permissions: [],
-    level: 2,
-    description: 'مسئول آشپزخانه و تهیه غذا',
-    responsibilities: ['تهیه غذا', 'مدیریت آشپزخانه', 'کنترل کیفیت'],
-    requirements: ['تجربه آشپزی', 'مدرک بهداشت'],
-    isActive: true
-  },
-  {
-    id: 'service_waiter',
-    name: 'waiter',
-    displayName: 'گارسون',
-    department: 'service',
-    permissions: [],
-    level: 3,
-    description: 'سرویس‌دهی به مشتریان',
-    responsibilities: ['گرفتن سفارش', 'سرو غذا', 'ارتباط با مشتری'],
-    requirements: ['مهارت ارتباطی', 'ظاهر مناسب'],
-    isActive: true
-  },
-  {
-    id: 'cashier_operator',
-    name: 'cashier',
-    displayName: 'صندوقدار',
-    department: 'cashier',
-    permissions: [],
-    level: 3,
-    description: 'مدیریت پرداخت‌ها و صندوق',
-    responsibilities: ['دریافت پرداخت', 'صدور فاکتور', 'مدیریت صندوق'],
-    requirements: ['دقت بالا', 'مهارت محاسباتی'],
-    isActive: true
-  }
-];
-
-// ===============================================
-// 📝 Form Types for Create/Update Operations
-// ===============================================
-
-export interface TeamMemberCreateForm {
-  personalInfo: Omit<PersonalInfo, 'documents'>;
-  workInfo: Omit<WorkInfo, 'employeeCode' | 'role'>;
-  roleId: string;
-  permissions?: string[];
-}
-
-export interface EmployeeRoleCreateForm {
-  name: string;
-  displayName: string;
-  department: Department;
-  permissions?: string[];
-  level: number;
-  description?: string;
-  responsibilities?: string[];
-  requirements?: string[];
-}
-
-export interface ShiftScheduleCreateForm {
-  employeeId: string;
-  type: ShiftType;
-  pattern: Omit<ShiftPattern, 'id'>;
-  workDays: WorkDay[];
-  startDate: Date;
-  endDate?: Date;
+  avatar?: string;
 }

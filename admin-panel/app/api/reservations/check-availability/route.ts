@@ -5,19 +5,22 @@ import moment from 'moment-jalaali';
 // تنظیم moment-jalaali
 moment.loadPersian({ usePersianDigits: false, dialect: 'persian-modern' });
 
-function convertPersianToGregorian(persianDate: string, time: string = '00:00'): Date {
-  try {
-    const [hour, minute] = time.split(':').map(Number);
-    const m = moment(persianDate + ' ' + time, 'jYYYY/jMM/jDD HH:mm');
-    return m.toDate();
-  } catch (error) {
-    console.error('خطا در تبدیل تاریخ:', error);
-    // بازگشت به روش قدیمی در صورت خطا
-    const [year, month, day] = persianDate.split('/').map(Number);
-    const [hour, minute] = time.split(':').map(Number);
-    const adjustedYear = year > 1400 ? year - 621 : year;
-    return new Date(adjustedYear, month - 1, day, hour, minute);
+function convertPersianToGregorian(persianOrIsoDate: string, time: string = '00:00'): Date {
+  const [hour, minute] = time.split(':').map((n) => parseInt(n, 10) || 0);
+  let m: moment.Moment;
+  const isISO = /^\d{4}-\d{2}-\d{2}$/.test(persianOrIsoDate);
+  if (isISO) {
+    m = moment(persianOrIsoDate, 'YYYY-MM-DD');
+    if (!m.isValid()) m = moment(persianOrIsoDate);
+  } else {
+    m = moment(persianOrIsoDate, 'jYYYY/jMM/jDD');
   }
+  if (!m.isValid()) {
+    const [y, mo, d] = persianOrIsoDate.split(/[\/\-]/).map((t) => parseInt(t, 10));
+    return new Date((y || 1970), (mo || 1) - 1, (d || 1), hour, minute);
+  }
+  m = m.clone().hour(hour).minute(minute).second(0).millisecond(0);
+  return m.toDate();
 }
 
 function formatTime(date: Date): string {
@@ -164,7 +167,16 @@ export async function GET(request: NextRequest) {
     };
 
     // پیشنهادات جایگزین در صورت عدم وجود میز
-    let suggestions = [];
+    let suggestions: Array<{
+      time: string;
+      availableCount: number;
+      tables: Array<{
+        id: string;
+        number: string;
+        capacity: number;
+        location: string | null;
+      }>;
+    }> = [];
     if (availableTables.length === 0) {
       // پیشنهاد ساعت‌های جایگزین
       const alternativeHours = [-1, 1, -2, 2]; // 1 و 2 ساعت قبل/بعد

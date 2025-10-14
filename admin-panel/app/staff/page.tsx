@@ -56,9 +56,7 @@ import { Staff, Shift } from '@/types/staff'
 import { User, UserRole, DEFAULT_ROLES } from '@/types/auth'
 import type { ActionType, ProColumns } from '@ant-design/pro-components'
 import { useRef } from 'react'
-import PersianCalendar from '@/components/common/AdvancedPersianCalendar'
-
-const { TabPane } = Tabs
+import ACalendar from '@/components/common/A-Calendar'
 
 export default function StaffManagementPage() {
   const [currentTab, setCurrentTab] = useState('staff')
@@ -425,146 +423,149 @@ export default function StaffManagementPage() {
 
       {/* Main Content */}
       <Card>
-        <Tabs activeKey={currentTab} onChange={setCurrentTab}>
-          <TabPane 
-            tab={
-              <span>
-                <TeamOutlined />
-                مدیریت کارکنان
-              </span>
-            } 
-            key="staff"
-          >
-            <ProTable<Staff>
-              actionRef={actionRef}
-              columns={staffColumns}
-              dataSource={staff}
-              loading={loading}
-              rowKey="id"
-              search={{
-                labelWidth: 'auto',
-                defaultCollapsed: false,
-              }}
-              pagination={{
-                defaultPageSize: 10,
-                showSizeChanger: true,
-                showQuickJumper: true,
-                showTotal: (total, range) => 
-                  `نمایش ${range[0]}-${range[1]} از ${total} کارمند`,
-              }}
-              toolBarRender={() => [
-                <Button
-                  key="add"
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={handleAddStaff}
-                >
-                  افزودن کارمند جدید
-                </Button>,
-              ]}
-              options={{
-                setting: true,
-                fullScreen: true,
-                reload: () => fetchStaff(),
-                density: true,
-              }}
-            />
-          </TabPane>
-
-          <TabPane 
-            tab={
-              <span>
-                <ClockCircleOutlined />
-                مدیریت شیفت‌ها
-              </span>
-            } 
-            key="shifts"
-          >
-            <ProTable<Shift>
-              columns={shiftColumns}
-              dataSource={shifts}
-              loading={loading}
-              rowKey="id"
-              search={{
-                labelWidth: 'auto',
-              }}
-              pagination={{
-                defaultPageSize: 10,
-                showSizeChanger: true,
-              }}
-              toolBarRender={() => [
-                <Button
-                  key="add-shift"
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={handleAddShift}
-                >
-                  افزودن شیفت جدید
-                </Button>,
-              ]}
-              options={{
-                setting: true,
-                fullScreen: true,
-                reload: () => fetchShifts(),
-              }}
-            />
-          </TabPane>
-
-          <TabPane 
-            tab={
-              <span>
-                <TrophyOutlined />
-                عملکرد کارکنان
-              </span>
-            } 
-            key="performance"
-          >
-            <Row gutter={[16, 16]}>
-              {stats?.topPerformers?.map((performer, index) => (
-                <Col xs={24} sm={12} md={8} key={performer.id}>
-                  <Card
-                    size="small"
-                    title={
-                      <Space>
-                        <Avatar src={performer.avatar} icon={<UserOutlined />} />
-                        {performer.firstName} {performer.lastName}
-                      </Space>
-                    }
-                    extra={
-                      <Tag color={index === 0 ? 'gold' : index === 1 ? 'silver' : 'bronze'}>
-                        رتبه {index + 1}
-                      </Tag>
-                    }
-                  >
-                    <Descriptions column={1} size="small">
-                      <Descriptions.Item label="میزان حضور">
-                        <Progress percent={performer.performance?.attendanceRate || 0} size="small" />
-                      </Descriptions.Item>
-                      <Descriptions.Item label="رضایت مشتری">
-                        <Progress percent={(performer.performance?.customerRating || 0) * 20} size="small" />
-                      </Descriptions.Item>
-                      <Descriptions.Item label="بخش">
-                        {performer.department}
-                      </Descriptions.Item>
-                    </Descriptions>
-                  </Card>
-                </Col>
-              ))}
-            </Row>
-          </TabPane>
-
-          <TabPane 
-            tab={
-              <span>
-                <UserOutlined />
-                کاربران سیستم
-              </span>
-            } 
-            key="users"
-          >
-            <SystemUsersTab />
-          </TabPane>
-        </Tabs>
+        <Tabs 
+          activeKey={currentTab} 
+          onChange={setCurrentTab}
+          items={[
+            {
+              key: 'staff',
+              label: (
+                <span>
+                  <TeamOutlined />
+                  مدیریت کارکنان
+                </span>
+              ),
+              children: (
+                <ProTable<Staff>
+                  actionRef={actionRef}
+                  columns={staffColumns}
+                  dataSource={staff}
+                  loading={loading}
+                  rowKey="id"
+                  search={{
+                    labelWidth: 'auto',
+                    defaultCollapsed: false,
+                  }}
+                  pagination={{
+                    defaultPageSize: 10,
+                    showSizeChanger: true,
+                    showQuickJumper: true,
+                    showTotal: (total, range) => 
+                      `نمایش ${range[0]}-${range[1]} از ${total} کارمند`,
+                  }}
+                  toolBarRender={() => [
+                    <Button
+                      key="add"
+                      type="primary"
+                      icon={<PlusOutlined />}
+                      onClick={handleAddStaff}
+                    >
+                      افزودن کارمند جدید
+                    </Button>,
+                  ]}
+                  options={{
+                    setting: true,
+                    fullScreen: true,
+                    reload: () => fetchStaff(),
+                    density: true,
+                  }}
+                />
+              )
+            },
+            {
+              key: 'shifts',
+              label: (
+                <span>
+                  <ClockCircleOutlined />
+                  مدیریت شیفت‌ها
+                </span>
+              ),
+              children: (
+                <ProTable<Shift>
+                  columns={shiftColumns}
+                  dataSource={shifts}
+                  loading={loading}
+                  rowKey="id"
+                  search={{
+                    labelWidth: 'auto',
+                  }}
+                  pagination={{
+                    defaultPageSize: 10,
+                    showSizeChanger: true,
+                  }}
+                  toolBarRender={() => [
+                    <Button
+                      key="add-shift"
+                      type="primary"
+                      icon={<PlusOutlined />}
+                      onClick={handleAddShift}
+                    >
+                      افزودن شیفت جدید
+                    </Button>,
+                  ]}
+                  options={{
+                    setting: true,
+                    fullScreen: true,
+                    reload: () => fetchShifts(),
+                  }}
+                />
+              )
+            },
+            {
+              key: 'performance',
+              label: (
+                <span>
+                  <TrophyOutlined />
+                  عملکرد کارکنان
+                </span>
+              ),
+              children: (
+                <Row gutter={[16, 16]}>
+                  {stats?.topPerformers?.map((performer, index) => (
+                    <Col xs={24} sm={12} md={8} key={performer.id}>
+                      <Card
+                        size="small"
+                        title={
+                          <Space>
+                            <Avatar src={performer.avatar} icon={<UserOutlined />} />
+                            {performer.firstName} {performer.lastName}
+                          </Space>
+                        }
+                        extra={
+                          <Tag color={index === 0 ? 'gold' : index === 1 ? 'silver' : 'bronze'}>
+                            رتبه {index + 1}
+                          </Tag>
+                        }
+                      >
+                        <Descriptions column={1} size="small">
+                          <Descriptions.Item label="میزان حضور">
+                            <Progress percent={performer.performance?.attendanceRate || 0} size="small" />
+                          </Descriptions.Item>
+                          <Descriptions.Item label="رضایت مشتری">
+                            <Progress percent={(performer.performance?.customerRating || 0) * 20} size="small" />
+                          </Descriptions.Item>
+                          <Descriptions.Item label="بخش">
+                            {performer.department}
+                          </Descriptions.Item>
+                        </Descriptions>
+                      </Card>
+                    </Col>
+                  ))}
+                </Row>
+              )
+            },
+            {
+              key: 'users',
+              label: (
+                <span>
+                  <UserOutlined />
+                  کاربران سیستم
+                </span>
+              ),
+              children: <SystemUsersTab />
+            }
+          ]}
+        />
       </Card>
 
       {/* Add/Edit Staff Modal */}
@@ -667,7 +668,8 @@ export default function StaffManagementPage() {
                 label="تاریخ استخدام"
                 rules={[{ required: true, message: 'تاریخ استخدام الزامی است' }]}
               >
-                <PersianCalendar 
+                <ACalendar 
+                  language="fa"
                   placeholder="انتخاب تاریخ استخدام"
                   onChange={(date: string) => {
                     console.log('Hire date selected:', date);
@@ -748,7 +750,8 @@ export default function StaffManagementPage() {
                 label="تاریخ شیفت"
                 rules={[{ required: true, message: 'تاریخ شیفت الزامی است' }]}
               >
-                <PersianCalendar 
+                <ACalendar 
+                  language="fa"
                   placeholder="انتخاب تاریخ شیفت"
                   onChange={(date: string) => {
                     console.log('Shift date selected:', date);

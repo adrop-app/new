@@ -50,12 +50,18 @@
         "./stores/*"
       ]
     },
+    "typeRoots": [
+      "./types",
+      "./node_modules/@types"
+    ],
     "strictNullChecks": true
   },
   "include": [
     "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
+    "**/*.d.ts",
+    ".next/types/**/*.d.ts",
     ".next/types/**/*.ts"
   ],
   "exclude": [

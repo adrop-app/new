@@ -2,6 +2,18 @@
 import { create } from 'zustand';
 import { AIModel, TrainingDataset, SystemPrompt, ConversationLog, AIStats } from '../types/ai-training';
 
+// Local helper to generate a fallback random id (works in both browser and Node)
+function cryptoRandomId(): string {
+  try {
+    // @ts-ignore - crypto may not exist in some environments
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      // @ts-ignore
+      return crypto.randomUUID();
+    }
+  } catch {}
+  return 'conv-' + Math.random().toString(36).slice(2, 10);
+}
+
 interface AITrainingState {
   models: AIModel[];
   datasets: TrainingDataset[];
@@ -71,7 +83,36 @@ export const useAITrainingStore = create<AITrainingState>((set) => ({
     try {
       const res = await fetch('/api/ai-training/conversations');
       const data = await res.json();
-      set({ conversations: data, loading: false });
+      // Map API payload to ConversationLog shape expected by the UI
+      const mapped = (Array.isArray(data) ? data : []).map((c: any): ConversationLog => {
+        const messages = Array.isArray(c?.messages) ? c.messages : [];
+        const firstUser = messages.find((m: any) => m?.role === 'user');
+        const firstAssistant = messages.find((m: any) => m?.role === 'assistant');
+
+        const userTs = firstUser?.timestamp ? new Date(firstUser.timestamp).getTime() : null;
+        const aiTs = firstAssistant?.timestamp ? new Date(firstAssistant.timestamp).getTime() : null;
+
+        let responseTime = 0;
+        if (userTs != null && aiTs != null && aiTs >= userTs) {
+          // Keep milliseconds to match the UI label (ms)
+          responseTime = Math.max(0, aiTs - userTs);
+        } else if (typeof c?.duration === 'number') {
+          // API duration is in minutes; convert to milliseconds as a fallback
+          responseTime = Math.max(0, Math.round(c.duration * 60 * 1000));
+        }
+
+        return {
+          id: String(c?.id ?? cryptoRandomId()),
+          timestamp: c?.startTime ? new Date(c.startTime).toISOString() : new Date().toISOString(),
+          userMessage: firstUser?.content ?? '',
+          aiResponse: firstAssistant?.content ?? '',
+          model: String(c?.model ?? 'mock-ai'),
+          responseTime,
+          satisfaction: typeof c?.satisfaction === 'number' ? c.satisfaction : undefined,
+          category: Array.isArray(c?.tags) && c.tags.length > 0 ? String(c.tags[0]) : 'general',
+        };
+      });
+      set({ conversations: mapped, loading: false });
     } catch (e) {
       set({ error: 'خطا در دریافت مکالمات', loading: false });
     }

@@ -3,331 +3,313 @@
 // ===============================================
 
 import { NextRequest, NextResponse } from 'next/server';
-import type { TeamMember, TeamMemberForm } from '@/types/team-management';
+import type { Personnel } from '@/types/team-management';
+import bcrypt from 'bcryptjs';
+import { readMembers, writeMembers } from '@/lib/data-storage';
 
-// Mock data for development
-const mockMembers: TeamMember[] = [
-  {
-    id: '1',
-    personalInfo: {
-      firstName: 'مجید',
-      lastName: 'احمدی',
-      nationalId: '1234567890',
-      email: 'majid@example.com',
-      phone: '09123456789',
-      avatar: '',
-      address: {
-        street: 'خیابان آزادی',
-        city: 'تهران',
-        state: 'تهران',
-        postalCode: '1234567890',
-        country: 'ایران'
-      },
-      emergencyContact: {
-        name: 'زهرا احمدی',
-        phone: '09987654321',
-        relation: 'همسر'
-      },
-      dateOfBirth: new Date('1990-01-01'),
-      maritalStatus: 'married',
-      education: 'دیپلم',
-      documents: []
-    },
-    workInfo: {
-      employeeCode: 'EMP001',
-      hireDate: new Date('2023-01-01'),
-      department: 'kitchen',
-      position: 'سرآشپز',
-      role: {
-        id: 'kitchen_chef',
-        name: 'chef',
-        displayName: 'سرآشپز',
-        department: 'kitchen',
-        permissions: [],
-        level: 2,
-        description: 'مسئول آشپزخانه',
-        responsibilities: ['تهیه غذا', 'مدیریت آشپزخانه'],
-        requirements: ['تجربه آشپزی'],
-        isActive: true
-      },
-      salary: {
-        baseSalary: 15000000,
-        hourlyRate: 50000,
-        overtimeRate: 75000,
-        bonuses: 0,
-        deductions: 0,
-        currency: 'IRR',
-        paymentMethod: 'bank'
-      },
-      workType: 'fullTime'
-    },
-    shiftSchedule: {
-      id: 'sch1',
-      employeeId: '1',
-      type: 'fixed_daily',
-      pattern: {
-        name: 'شیفت صبح',
-        description: 'شیفت صبح 8 تا 16',
-        repeatCycle: 1,
-        workDaysInCycle: 6,
-        restDaysInCycle: 1
-      },
-      workDays: [
-        {
-          dayOfWeek: 1,
-          startTime: '08:00',
-          endTime: '16:00',
-          breakDuration: 60,
-          isWorkDay: true
-        }
-      ],
-      startDate: new Date('2023-01-01'),
-      isActive: true,
-      createdAt: new Date(),
-      updatedAt: new Date()
-    },
-    performance: {
-      attendanceRate: 95,
-      punctualityScore: 90,
-      customerRating: 4.5,
-      productivityScore: 88,
-      teamworkRating: 92,
-      lastEvaluation: new Date(),
-      evaluations: []
-    },
-    permissions: ['kitchen.manage', 'orders.read'],
-    status: 'active',
-    createdAt: new Date(),
-    updatedAt: new Date()
-  },
-  {
-    id: '2',
-    personalInfo: {
-      firstName: 'حمید',
-      lastName: 'کریمی',
-      nationalId: '0987654321',
-      email: 'hamid@example.com',
-      phone: '09876543210',
-      avatar: '',
-      address: {
-        street: 'خیابان ولیعصر',
-        city: 'تهران',
-        state: 'تهران',
-        postalCode: '0987654321',
-        country: 'ایران'
-      },
-      emergencyContact: {
-        name: 'فاطمه کریمی',
-        phone: '09123456780',
-        relation: 'مادر'
-      },
-      dateOfBirth: new Date('1995-05-15'),
-      maritalStatus: 'single',
-      education: 'لیسانس',
-      documents: []
-    },
-    workInfo: {
-      employeeCode: 'EMP002',
-      hireDate: new Date('2023-03-01'),
-      department: 'service',
-      position: 'گارسون',
-      role: {
-        id: 'service_waiter',
-        name: 'waiter',
-        displayName: 'گارسون',
-        department: 'service',
-        permissions: [],
-        level: 3,
-        description: 'سرویس‌دهی به مشتریان',
-        responsibilities: ['گرفتن سفارش', 'سرو غذا'],
-        requirements: ['مهارت ارتباطی'],
-        isActive: true
-      },
-      salary: {
-        baseSalary: 8000000,
-        hourlyRate: 30000,
-        overtimeRate: 45000,
-        bonuses: 500000,
-        deductions: 0,
-        currency: 'IRR',
-        paymentMethod: 'bank'
-      },
-      workType: 'fullTime'
-    },
-    shiftSchedule: {
-      id: 'sch2',
-      employeeId: '2',
-      type: 'fixed_daily',
-      pattern: {
-        name: 'شیفت عصر',
-        description: 'شیفت عصر 16 تا 24',
-        repeatCycle: 1,
-        workDaysInCycle: 6,
-        restDaysInCycle: 1
-      },
-      workDays: [
-        {
-          dayOfWeek: 1,
-          startTime: '16:00',
-          endTime: '24:00',
-          breakDuration: 30,
-          isWorkDay: true
-        }
-      ],
-      startDate: new Date('2023-03-01'),
-      isActive: true,
-      createdAt: new Date(),
-      updatedAt: new Date()
-    },
-    performance: {
-      attendanceRate: 98,
-      punctualityScore: 95,
-      customerRating: 4.8,
-      productivityScore: 92,
-      teamworkRating: 96,
-      lastEvaluation: new Date(),
-      evaluations: []
-    },
-    permissions: ['orders.read', 'customers.read'],
-    status: 'active',
-    createdAt: new Date(),
-    updatedAt: new Date()
+// Helper function to validate duplicate data
+function validateUniqueData(data: any, excludeId?: string): string[] {
+  const errors: string[] = [];
+  const mockMembers = readMembers(); // Read from file
+
+  // Check national ID
+  if (data.personalInfo?.nationalId) {
+    const existingNationalId = mockMembers.find(member => 
+      member.id !== excludeId && 
+      member.personalInfo.nationalId === data.personalInfo.nationalId
+    );
+    if (existingNationalId) {
+      errors.push('کد ملی تکراری است');
+    }
   }
-];
 
-export async function GET(request: NextRequest) {
+  // Check phone number
+  if (data.personalInfo?.phone) {
+    const existingPhone = mockMembers.find(member => 
+      member.id !== excludeId && 
+      member.personalInfo.phone === data.personalInfo.phone
+    );
+    if (existingPhone) {
+      errors.push('شماره موبایل تکراری است');
+    }
+  }
+
+  // Check username
+  if (data.username) {
+    const existingUsername = mockMembers.find(member => 
+      member.id !== excludeId && 
+      member.username === data.username
+    );
+    if (existingUsername) {
+      errors.push('نام کاربری تکراری است');
+    }
+  }
+  return errors;
+}
+
+// Helper function to create user account
+async function createUserAccount(userData: {
+  username: string;
+  password: string;
+  email: string;
+  personnelId: string;
+  roleId?: string;
+}) {
+  // Hash password
+  const hashedPassword = await bcrypt.hash(userData.password, 10);
+  
+  // Here you would typically save to database
+  // For now, we'll just simulate the process
+  return {
+    id: `user-${Date.now()}`,
+    username: userData.username,
+    password: hashedPassword,
+    email: userData.email,
+    personnelId: userData.personnelId,
+    roleId: userData.roleId,
+    isActive: true,
+    createdAt: new Date()
+  };
+}
+
+// Mock members data - داده‌ها حالا در فایل ذخیره می‌شوند
+// const mockMembers: Personnel[] = []; // حذف شد
+
+// GET /api/team-management/members
+export async function GET(req: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url);
+    // Simulate API delay
+    await new Promise(resolve => setTimeout(resolve, 500));
+    
+    const { searchParams } = new URL(req.url);
+    const search = searchParams.get('search');
     const department = searchParams.get('department');
     const status = searchParams.get('status');
-    const role = searchParams.get('role');
-    const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '10');
 
-    let filteredMembers = [...mockMembers];
+    let filteredMembers = [...readMembers()]; // Read from file
 
-    // Apply filters
-    if (department) {
-      filteredMembers = filteredMembers.filter(member => 
+    // Filter by search term
+    if (search) {
+      const searchLower = search.toLowerCase();
+      filteredMembers = filteredMembers.filter(member =>
+        member.personalInfo.firstName.toLowerCase().includes(searchLower) ||
+        member.personalInfo.lastName.toLowerCase().includes(searchLower) ||
+        member.personalInfo.phone.includes(search) ||
+        (member.personalInfo.email && member.personalInfo.email.toLowerCase().includes(searchLower))
+      );
+    }
+
+    // Filter by department
+    if (department && department !== 'all') {
+      filteredMembers = filteredMembers.filter(member =>
         member.workInfo.department === department
       );
     }
 
-    if (status) {
-      filteredMembers = filteredMembers.filter(member => 
+    // Filter by status
+    if (status && status !== 'all') {
+      filteredMembers = filteredMembers.filter(member =>
         member.status === status
       );
     }
 
-    if (role) {
-      filteredMembers = filteredMembers.filter(member => 
-        member.workInfo.role.id === role
-      );
-    }
-
-    // Pagination
-    const startIndex = (page - 1) * limit;
-    const endIndex = startIndex + limit;
-    const paginatedMembers = filteredMembers.slice(startIndex, endIndex);
-
     return NextResponse.json({
       success: true,
-      data: paginatedMembers,
-      pagination: {
-        current: page,
-        pageSize: limit,
-        total: filteredMembers.length,
-        totalPages: Math.ceil(filteredMembers.length / limit)
-      }
+      data: filteredMembers
     });
+
   } catch (error) {
-    console.error('Error fetching team members:', error);
     return NextResponse.json(
-      { success: false, error: 'خطا در دریافت اعضای تیم' },
+      { 
+        success: false, 
+        error: 'خطا در دریافت اطلاعات پرسنل' 
+      },
       { status: 500 }
     );
   }
 }
 
-export async function POST(request: NextRequest) {
-  try {
-    const data: TeamMemberForm = await request.json();
+// Generate employee code starting from 1000 (reset for empty database)
+let nextEmployeeCode = 1000;
 
-    // Generate new member
-    const newMember: TeamMember = {
-      id: Math.random().toString(36).substr(2, 9),
-      personalInfo: {
-        ...data.personalInfo,
-        documents: []
-      },
-      workInfo: {
-        ...data.workInfo,
-        employeeCode: `EMP${String(mockMembers.length + 1).padStart(3, '0')}`,
-        role: {
-          id: data.roleId,
-          name: 'temp',
-          displayName: 'نقش موقت',
-          department: data.workInfo.department,
-          permissions: [],
-          level: 3,
-          description: '',
-          responsibilities: [],
-          requirements: [],
-          isActive: true
-        }
-      },
-      shiftSchedule: {
-        id: Math.random().toString(36).substr(2, 9),
-        employeeId: '',
-        type: 'fixed_daily',
-        pattern: {
-          name: 'شیفت عادی',
-          description: 'شیفت عادی روزانه',
-          repeatCycle: 1,
-          workDaysInCycle: 6,
-          restDaysInCycle: 1
+// POST /api/team-management/members
+export async function POST(req: NextRequest) {
+  try {
+    const data = await req.json();
+    
+    // Validate unique data
+    const validationErrors = validateUniqueData(data);
+    if (validationErrors.length > 0) {
+      return NextResponse.json(
+        { 
+          success: false, 
+          error: 'خطا در اعتبارسنجی', 
+          details: validationErrors 
         },
-        workDays: [
-          {
-            dayOfWeek: 1,
-            startTime: '08:00',
-            endTime: '16:00',
-            breakDuration: 60,
-            isWorkDay: true
-          }
-        ],
-        startDate: new Date(),
-        isActive: true,
-        createdAt: new Date(),
-        updatedAt: new Date()
+        { status: 400 }
+      );
+    }
+    
+    // Generate new member ID
+    const newMemberId = `member-${Date.now()}`;
+    
+    // Generate sequential employee code
+    const employeeCode = `${nextEmployeeCode}`;
+    nextEmployeeCode++;
+    
+    // Create user account if username and password provided
+    if (data.username && data.password) {
+      const userAccount = await createUserAccount({
+        username: data.username,
+        password: data.password,
+        email: data.personalInfo.email,
+        personnelId: newMemberId,
+        roleId: data.roleId
+      });
+      
+      console.log('✅ User account created:', { 
+        username: userAccount.username, 
+        personnelId: userAccount.personnelId 
+      });
+    }
+    
+    // Create new member object
+    const newMember: Personnel = {
+      id: newMemberId,
+      personalInfo: data.personalInfo,
+      workInfo: {
+        employeeCode: employeeCode,
+        department: data.workInfo?.department || '',
+        position: data.workInfo?.position || '',
+        hireDate: new Date(),
+        salary: data.workInfo?.salary || 0,
+        workType: data.workInfo?.workType || 'full-time'
       },
-      performance: {
-        attendanceRate: 0,
-        punctualityScore: 0,
-        customerRating: 0,
-        productivityScore: 0,
-        teamworkRating: 0,
-        lastEvaluation: new Date(),
-        evaluations: []
-      },
-      permissions: data.permissions || [],
-      status: 'active',
+      documents: data.documents || {},
+      roleId: data.roleId,
+      status: data.status || 'active',
       createdAt: new Date(),
-      updatedAt: new Date()
+      updatedAt: new Date(),
+      username: data.username || `user-${Date.now()}`,
+      email: data.personalInfo.email,
+      roles: data.roleId ? [data.roleId] : []
     };
 
-    newMember.shiftSchedule.employeeId = newMember.id;
-    mockMembers.push(newMember);
+    // Add to file storage
+    const currentMembers = readMembers();
+    currentMembers.push(newMember);
+    writeMembers(currentMembers);
 
     return NextResponse.json({
       success: true,
       data: newMember,
-      message: 'عضو جدید با موفقیت اضافه شد'
+      message: 'پرسنل جدید با موفقیت اضافه شد'
     });
+
   } catch (error) {
     console.error('Error creating team member:', error);
     return NextResponse.json(
-      { success: false, error: 'خطا در ایجاد عضو جدید' },
+      { 
+        success: false, 
+        error: 'خطا در ایجاد پرسنل جدید' 
+      },
+      { status: 500 }
+    );
+  }
+}
+
+// PUT /api/team-management/members/[id]
+export async function PUT(req: NextRequest) {
+  try {
+    const data = await req.json();
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get('id');
+
+    if (!id) {
+      return NextResponse.json(
+        { success: false, error: 'شناسه عضو الزامی است' },
+        { status: 400 }
+      );
+    }
+
+    const currentMembers = readMembers();
+    const memberIndex = currentMembers.findIndex(member => member.id === id);
+    
+    if (memberIndex === -1) {
+      return NextResponse.json(
+        { success: false, error: 'عضو یافت نشد' },
+        { status: 404 }
+      );
+    }
+
+    // Update member
+    currentMembers[memberIndex] = {
+      ...currentMembers[memberIndex],
+      ...data,
+      id,
+      updatedAt: new Date()
+    };
+
+    // Save to file
+    writeMembers(currentMembers);
+
+    return NextResponse.json({
+      success: true,
+      data: currentMembers[memberIndex]
+    });
+
+  } catch (error) {
+    return NextResponse.json(
+      { 
+        success: false, 
+        error: 'خطا در بروزرسانی پرسنل' 
+      },
+      { status: 500 }
+    );
+  }
+}
+
+// DELETE /api/team-management/members/[id]
+export async function DELETE(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get('id');
+
+    if (!id) {
+      return NextResponse.json(
+        { success: false, error: 'شناسه عضو الزامی است' },
+        { status: 400 }
+      );
+    }
+
+    const currentMembers = readMembers();
+    const memberIndex = currentMembers.findIndex(member => member.id === id);
+    
+    if (memberIndex === -1) {
+      return NextResponse.json(
+        { success: false, error: 'عضو یافت نشد' },
+        { status: 404 }
+      );
+    }
+
+    // Remove member
+    const deletedMember = currentMembers.splice(memberIndex, 1)[0];
+    
+    // Save to file
+    writeMembers(currentMembers);
+
+    return NextResponse.json({
+      success: true,
+      data: deletedMember,
+      message: 'عضو با موفقیت حذف شد'
+    });
+
+  } catch (error) {
+    return NextResponse.json(
+      { 
+        success: false, 
+        error: 'خطا در حذف پرسنل' 
+      },
       { status: 500 }
     );
   }

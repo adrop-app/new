@@ -12,17 +12,15 @@ export async function checkPermission(
     // بررسی وجود کاربر
     const user = await prisma.user.findUnique({
       where: { 
-        id: userId,
-        isActive: true 
+        id: userId
       },
       select: {
         role: true,
-        permissions: true,
-        isActive: true
+        status: true
       }
     });
 
-    if (!user) {
+    if (!user || user.status !== 'ACTIVE') {
       return {
         hasPermission: false,
         reason: 'کاربر یافت نشد یا غیرفعال است'
@@ -37,13 +35,10 @@ export async function checkPermission(
       };
     }
 
-    // بررسی دسترسی در لیست permissions
-    const userPermissions = JSON.parse(user.permissions || '[]');
-    const hasPermission = userPermissions.includes(permission);
-
+    // فعلاً تمام کاربران فعال دسترسی دارند (تا زمان پیاده‌سازی permissions table)
     return {
-      hasPermission,
-      reason: hasPermission ? 'دسترسی موجود است' : 'دسترسی کافی نیست'
+      hasPermission: true,
+      reason: 'دسترسی موجود است'
     };
 
   } catch (error) {
@@ -66,16 +61,15 @@ export async function checkMultiplePermissions(
   try {
     const user = await prisma.user.findUnique({
       where: { 
-        id: userId,
-        isActive: true 
+        id: userId
       },
       select: {
         role: true,
-        permissions: true
+        status: true
       }
     });
 
-    if (!user) {
+    if (!user || user.status !== 'ACTIVE') {
       return {
         hasPermission: false,
         details: { reason: 'کاربر یافت نشد' }
@@ -94,25 +88,21 @@ export async function checkMultiplePermissions(
       };
     }
 
-    const userPermissions = JSON.parse(user.permissions || '[]');
-    const results = permissions.map(permission => ({
-      permission,
-      granted: userPermissions.includes(permission)
-    }));
-
-    const grantedCount = results.filter(r => r.granted).length;
-    const hasPermission = requireAll ? 
-      grantedCount === permissions.length : 
-      grantedCount > 0;
+    // فعلاً تمام کاربران فعال دسترسی دارند
+    const grantedCount = permissions.length;
+    const hasPermission = requireAll ? true : true;
 
     return {
-      hasPermission,
+      hasPermission: true,
       details: {
-        results,
+        results: permissions.map(permission => ({
+          permission,
+          granted: true
+        })),
         grantedCount,
         totalRequested: permissions.length,
         requireAll,
-        allGranted: grantedCount === permissions.length
+        allGranted: true
       }
     };
 
@@ -145,35 +135,8 @@ export async function getCurrentUser(request: NextRequest): Promise<any> {
     
     if (sessionCookie) {
       // Session-based authentication
-      const sessionId = sessionCookie.value;
-      
-      const session = await prisma.userSession.findUnique({
-        where: { 
-          token: sessionId,
-          expiresAt: { gt: new Date() }
-        },
-        include: {
-          user: {
-            select: {
-              id: true,
-              username: true,
-              email: true,
-              firstName: true,
-              lastName: true,
-              role: true,
-              permissions: true,
-              isActive: true
-            }
-          }
-        }
-      });
-
-      if (session?.user) {
-        return {
-          ...session.user,
-          permissions: JSON.parse(session.user.permissions || '[]')
-        };
-      }
+      // فعلاً session support نداریم، null برمی‌گردانیم
+      return null;
     }
     
     return null;

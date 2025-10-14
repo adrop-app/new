@@ -249,6 +249,7 @@
   border-color: #007bff;
   font-weight: bold;
 }
+}
 
 /* Responsive adjustments */
 @media (max-width: 480px) {
@@ -269,14 +270,12 @@
   .year-dropdown {
     width: 100%;
   }
-}
-    gap: 6px;
-  }
   
   .month-item,
   .year-item {
     padding: 10px 12px;
     font-size: 14px;
+    gap: 6px;
   }
 }
 

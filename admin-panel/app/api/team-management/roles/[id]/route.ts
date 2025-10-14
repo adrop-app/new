@@ -3,51 +3,42 @@
 // ===============================================
 
 import { NextRequest, NextResponse } from 'next/server';
-import type { EmployeeRole } from '@/types/team-management';
+import type { Role as EmployeeRole } from '@/types/team-management';
 
 // Mock roles data
 const mockRoles: EmployeeRole[] = [
   {
     id: 'admin',
     name: 'admin',
-    displayName: 'مدیر سیستم',
+    description: 'مدیر کل سیستم با دسترسی کامل',
     department: 'management',
-    permissions: [
+  permissions: [
       'users:*', 'roles:*', 'team:*', 'analytics:*', 
       'financial:*', 'inventory:*', 'orders:*', 'customers:*'
     ],
-    level: 5,
-    description: 'مدیر کل سیستم با دسترسی کامل',
-    responsibilities: ['مدیریت کل سیستم', 'نظارت بر عملیات'],
-    requirements: ['تجربه مدیریت'],
-    maxMembers: 2,
-    isActive: true
+    isActive: true,
+    createdAt: new Date(),
+    updatedAt: new Date()
   },
   {
     id: 'kitchen_chef',
     name: 'chef',
-    displayName: 'سرآشپز',
-    department: 'kitchen',
-    permissions: ['kitchen:*', 'inventory:read', 'orders:read'],
-    level: 3,
     description: 'مسئول آشپزخانه',
-    responsibilities: ['تهیه غذا', 'مدیریت آشپزخانه', 'کنترل کیفیت'],
-    requirements: ['تجربه آشپزی', 'مدرک آشپزی'],
-    maxMembers: 5,
-    isActive: true
+    department: 'kitchen',
+  permissions: ['kitchen:*', 'inventory:read', 'orders:read'],
+    isActive: true,
+    createdAt: new Date(),
+    updatedAt: new Date()
   },
   {
     id: 'cashier',
     name: 'cashier',
-    displayName: 'صندوقدار',
-    department: 'service',
-    permissions: ['orders:write', 'payment:write', 'customers:read'],
-    level: 2,
     description: 'مسئول فروش و صندوق',
-    responsibilities: ['دریافت سفارش', 'دریافت پول', 'صدور فاکتور'],
-    requirements: ['آشنایی با سیستم فروش'],
-    maxMembers: 10,
-    isActive: true
+    department: 'service',
+  permissions: ['orders:write', 'payment:write', 'customers:read'],
+    isActive: true,
+    createdAt: new Date(),
+    updatedAt: new Date()
   }
 ];
 

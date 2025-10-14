@@ -41,6 +41,24 @@ const forbiddenPatterns = [
 function cleanupFiles() {
   let cleanedCount = 0;
 
+  // Remove legacy directories if present
+  const legacyDirs = [
+    path.join(process.cwd(), 'backups'),
+    path.join(process.cwd(), 'components', 'backup')
+  ];
+
+  legacyDirs.forEach((dirPath) => {
+    try {
+      if (fs.existsSync(dirPath)) {
+        fs.rmSync(dirPath, { recursive: true, force: true });
+        console.log(`✅ Removed legacy directory: ${path.relative(process.cwd(), dirPath)}`);
+        cleanedCount++;
+      }
+    } catch (err) {
+      console.log(`⚠️ Failed to remove legacy directory ${dirPath}: ${err.message}`);
+    }
+  });
+
   // Check specific forbidden files
   forbiddenFiles.forEach(filePath => {
     if (fs.existsSync(filePath)) {
@@ -83,6 +101,10 @@ function cleanupFiles() {
           
           // Check for empty files
           if (stat.size === 0 && (file.endsWith('.ts') || file.endsWith('.tsx'))) {
+            // Don't remove backup routes or other important files
+            if (fullPath.includes('api/backup/route.ts') || fullPath.includes('api\\backup\\route.ts')) {
+              return;
+            }
             // Don't remove if it's a legitimate empty file (like index.ts exports)
             const content = fs.readFileSync(fullPath, 'utf8').trim();
             if (content === '') {

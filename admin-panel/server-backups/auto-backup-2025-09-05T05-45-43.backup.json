@@ -1,0 +1,27 @@
+{
+  "metadata": {
+    "version": "1.0",
+    "created": "2025-09-05T05:45:43.965Z",
+    "encrypted": true,
+    "compressed": true,
+    "checksum": "2618c4cd280d37c8a1f1e0ee6e4499f1e7ac67581e5cbabef9f8eb7bca1dbb51",
+    "type": "auto",
+    "location": "server",
+    "iv": "be3191edc4231066d850ecbadd432aa7"
+  },
+  "tables": {
+    "users": [],
+    "categories": [],
+    "menuItems": [],
+    "orders": [],
+    "orderItems": [],
+    "tables": [],
+    "reservations": [],
+    "customers": [],
+    "kitchenTickets": [],
+    "kitchenTicketItems": [],
+    "integrationConfigs": [],
+    "webhookSubscriptions": [],
+    "integrationLogs": []
+  }
+}

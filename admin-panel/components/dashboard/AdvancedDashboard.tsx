@@ -1,7 +1,9 @@
 'use client'
 
 import React, { useState } from 'react'
-import { Card, Row, Col, Statistic, Select, DatePicker, Spin, Alert, Typography } from 'antd'
+import { Card, Row, Col, Statistic, Select, Spin, Alert, Typography } from 'antd'
+import ACalendar from '@/components/common/A-Calendar/A-Calendar'
+import FormCalendar from '@/components/common/A-Calendar/FormCalendar'
 import { 
   ArrowUpOutlined, 
   ArrowDownOutlined,
@@ -36,7 +38,6 @@ ChartJS.register(
   ArcElement
 )
 
-const { RangePicker } = DatePicker
 const { Option } = Select
 const { Text } = Typography
 
@@ -160,7 +161,12 @@ const AdvancedDashboard: React.FC<AdvancedDashboardProps> = ({ className }) => {
           </Select>
         </Col>
         <Col span={12}>
-          <RangePicker style={{ width: '100%' }} />
+          <FormCalendar
+            language="fa"
+            className="w-full"
+            showAsInput={true}
+            placeholder="انتخاب بازه زمانی"
+          />
         </Col>
       </Row>
 

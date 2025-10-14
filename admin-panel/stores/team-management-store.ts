@@ -5,19 +5,57 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import type { 
-  TeamMember, 
-  EmployeeRole, 
-  ShiftSchedule, 
-  DailyShift, 
-  TeamStats,
-  TeamMemberForm,
-  ShiftScheduleForm,
-  EmployeeRoleForm,
-  TeamFilter,
-  ShiftFilter,
-  Permission,
-  SystemUser
+  Personnel as TeamMember,
+  Role as EmployeeRole, 
+  SystemUser,
+  PersonnelForm as TeamMemberForm,
+  RoleForm as EmployeeRoleForm,
+  PersonnelFilter as TeamFilter,
+  Permission
 } from '@/types/team-management';
+
+// Define missing shift-related types for backward compatibility
+interface ShiftSchedule {
+  id: string;
+  employeeId: string;
+  date: Date;
+  startTime: string;
+  endTime: string;
+  break?: string;
+  notes?: string;
+}
+
+interface DailyShift {
+  id: string;
+  date: Date;
+  shifts: ShiftSchedule[];
+}
+
+interface ShiftFilter {
+  date?: Date;
+  employee?: string;
+  department?: string;
+}
+
+interface ShiftScheduleForm {
+  employeeId: string;
+  date: Date;
+  startTime: string;
+  endTime: string;
+  break?: string;
+  notes?: string;
+}
+
+// Stats interface for team management
+interface TeamStats {
+  total: number;
+  active: number;
+  inactive: number;
+  onLeave: number;
+  newHires: number;
+  byDepartment: { [key: string]: number };
+  byRole: { [key: string]: number };
+}
 
 interface TeamManagementState {
   // State
@@ -445,7 +483,7 @@ export const useTeamManagementStore = create<TeamManagementState>()(
           
           set(state => ({
             permissions: state.permissions.map(permission => 
-              permission === id ? updatedPermission : permission
+              permission.id === id ? updatedPermission : permission
             )
           }));
           
@@ -466,7 +504,7 @@ export const useTeamManagementStore = create<TeamManagementState>()(
           if (!response.ok) throw new Error('Failed to delete permission');
           
           set(state => ({
-            permissions: state.permissions.filter(permission => permission !== id)
+            permissions: state.permissions.filter(permission => permission.id !== id)
           }));
           
           return true;
@@ -482,7 +520,7 @@ export const useTeamManagementStore = create<TeamManagementState>()(
         set({ loading: true, error: null });
         try {
           const params = new URLSearchParams();
-          if (filters?.employeeId) params.append('employeeId', filters.employeeId);
+          if (filters?.employee) params.append('employeeId', filters.employee);
           if (filters?.department) params.append('department', filters.department);
           
           const response = await fetch(`/api/team-management/schedules?${params}`);
@@ -603,7 +641,7 @@ export const useTeamManagementStore = create<TeamManagementState>()(
         try {
           const params = new URLSearchParams();
           if (date) params.append('date', date.toISOString());
-          if (filters?.employeeId) params.append('employeeId', filters.employeeId);
+          if (filters?.employee) params.append('employeeId', filters.employee);
           if (filters?.department) params.append('department', filters.department);
           
           const response = await fetch(`/api/team-management/daily-shifts?${params}`);
@@ -814,7 +852,7 @@ export const useTeamManagementStore = create<TeamManagementState>()(
       exportSchedules: async (format: 'excel' | 'pdf', filters?: ShiftFilter) => {
         try {
           const params = new URLSearchParams({ format });
-          if (filters?.employeeId) params.append('employeeId', filters.employeeId);
+          if (filters?.employee) params.append('employeeId', filters.employee);
           if (filters?.department) params.append('department', filters.department);
           
           const response = await fetch(`/api/team-management/schedules/export?${params}`);

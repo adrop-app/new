@@ -27,10 +27,20 @@ export async function GET(
     }
 
     console.log('🔹 Customer found:', { id: customer.id, name: customer.name });
+    // نرمال‌سازی خروجی برای فرانت: تبدیل tags به string[] و پارس کردن ترجیحات
+    const normalized = {
+      ...customer,
+      tags: customer.tags?.map((t: any) => t.name) || [],
+      preferences: customer.preferences ? {
+        ...customer.preferences,
+        favoriteItems: safeParseArray(customer.preferences.favoriteItems),
+        allergies: safeParseArray(customer.preferences.allergies)
+      } : null
+    };
 
     return NextResponse.json({
       success: true,
-      data: customer,
+      data: normalized,
     });
   } catch (error) {
     console.error('❌ Error fetching customer:', error);
@@ -38,6 +48,17 @@ export async function GET(
       { success: false, error: 'خطا در دریافت اطلاعات مشتری' },
       { status: 500 }
     );
+  }
+}
+
+// Helper: parse JSON arrays safely
+function safeParseArray(val: any): string[] {
+  try {
+    if (Array.isArray(val)) return val as string[];
+    if (typeof val === 'string') return JSON.parse(val || '[]');
+    return [];
+  } catch {
+    return [];
   }
 }
 
@@ -110,6 +131,29 @@ export async function PUT(
       }
     }
 
+    // اگر tier تغییر کرده باشد، آن را با نام سطح ذخیره می‌کنیم و در صورت امکان عضو باشگاه را نیز همگام می‌کنیم
+    let resolvedTierName: string | undefined = undefined;
+    let resolvedTierId: string | undefined = undefined;
+    if (tier !== undefined) {
+      try {
+        const byId = await prisma.loyaltyTier.findUnique({ where: { id: tier } as any });
+        if (byId) {
+          resolvedTierName = byId.name;
+          resolvedTierId = byId.id;
+        } else if (typeof tier === 'string') {
+          const byName = await prisma.loyaltyTier.findFirst({ where: { name: tier } });
+          if (byName) {
+            resolvedTierName = byName.name;
+            resolvedTierId = byName.id;
+          } else {
+            resolvedTierName = tier; // فالو بک به همان مقدار رشته‌ای
+          }
+        }
+      } catch (e) {
+        resolvedTierName = typeof tier === 'string' ? tier : undefined;
+      }
+    }
+
     // بروزرسانی مشتری
     const updatedCustomer = await prisma.customer.update({
       where: { id: params.id },
@@ -117,10 +161,10 @@ export async function PUT(
         ...(name && { name }),
         ...(email !== undefined && { email: email || null }),
         ...(phone && { phone }),
-        ...(avatar !== undefined && { avatar: avatar || null }),
+  ...(avatar !== undefined && { avatar: avatar || null }),
         ...(dateOfBirth !== undefined && { dateOfBirth: dateOfBirth || null }),
         ...(gender !== undefined && { gender: gender || null }),
-        ...(tier && { tier }),
+        ...(resolvedTierName !== undefined && { tier: resolvedTierName }),
         ...(status && { status }),
         updatedAt: new Date(),
         tags: {
@@ -137,6 +181,49 @@ export async function PUT(
         tags: true
       }
     });
+
+    // همگام‌سازی عضویت باشگاه مشتریان با تغییر سطح یا وضعیت
+    try {
+      // پیدا کردن عضویت موجود
+      const existingMember = await prisma.loyaltyMember.findUnique({ where: { customerId: params.id } });
+
+      // اگر مشتری مسدود/غیرفعال شد، عضویت را نیز غیرفعال کن؛ و برعکس
+      let newIsActive: boolean | undefined = undefined;
+      if (status) {
+        newIsActive = status === 'Active';
+      }
+
+      if (existingMember) {
+        await prisma.loyaltyMember.update({
+          where: { customerId: params.id },
+          data: {
+            ...(resolvedTierId && { tierId: resolvedTierId }),
+            ...(newIsActive !== undefined && { isActive: newIsActive })
+          }
+        });
+      } else {
+        // اگر عضویتی وجود ندارد، ایجاد کن (با کمترین سطح فعال اگر tierId مشخص نشد)
+        let finalTierId = resolvedTierId;
+        if (!finalTierId) {
+          const defaultTier = await prisma.loyaltyTier.findFirst({
+            where: { isActive: true },
+            orderBy: { minPoints: 'asc' }
+          });
+          finalTierId = defaultTier?.id;
+        }
+        if (finalTierId) {
+          await prisma.loyaltyMember.create({
+            data: {
+              customerId: params.id,
+              tierId: finalTierId,
+              isActive: newIsActive !== undefined ? newIsActive : true
+            }
+          });
+        }
+      }
+    } catch (e) {
+      console.warn('⚠️ Failed to sync loyalty membership on customer update', e);
+    }
 
     // تبدیل tags به array از strings
     const customerWithTags = {

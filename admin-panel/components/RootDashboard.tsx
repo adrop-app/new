@@ -27,11 +27,14 @@ import {
   CustomerServiceOutlined,
   TagsOutlined,
   ApiOutlined,
-  LockOutlined
+  LockOutlined,
+  MessageOutlined
 } from '@ant-design/icons'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useAuth } from './providers/AuthProvider'
+import { useSettings } from '@/hooks/useSettings'
+import { useRestaurantSettings } from '@/hooks/useRestaurantSettings'
 
 const { Header, Sider, Content } = Layout
 const { Text } = Typography
@@ -41,6 +44,8 @@ const RootDashboard: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const [collapsed, setCollapsed] = useState(false)
   const pathname = usePathname()
   const { logout, user } = useAuth()
+  const { restaurantName } = useSettings()
+  const { restaurantData, restaurantLogo } = useRestaurantSettings()
 
   const handleLogout = () => {
     logout()
@@ -106,7 +111,7 @@ const RootDashboard: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     {
       key: '/loyalty',
       icon: <GiftOutlined />,
-      label: <Link href="/loyalty">برنامه وفاداری</Link>
+      label: <Link href="/loyalty">باشگاه مشتریان</Link>
     },
     {
       key: '/marketing',
@@ -126,13 +131,18 @@ const RootDashboard: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     {
       key: '/ai-training',
       icon: <RobotOutlined />,
-      label: <Link href="/ai-training">آموزش هوش مصنوعی</Link>
+      label: <Link href="/ai-training">هوش مصنوعی</Link>
     },
     {
-      key: '/security',
+      key: '/backup',
       icon: <SafetyOutlined />,
-      label: <Link href="/security">امنیت</Link>
+      label: <Link href="/backup">پشتیبان‌گیری</Link>
     },
+    // {
+    //   key: '/security',
+    //   icon: <SafetyOutlined />,
+    //   label: <Link href="/security">امنیت</Link>
+    // }, // حذف شد
     {
       key: '/support',
       icon: <CustomerServiceOutlined />,
@@ -187,8 +197,34 @@ const RootDashboard: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           justifyContent: 'center',
           borderBottom: '1px solid #f0f0f0'
         }}>
-          <CrownOutlined style={{ fontSize: '24px', color: '#1890ff' }} />
-          {!collapsed && <Text strong style={{ marginLeft: '8px', color: '#1890ff' }}>A-DROP</Text>}
+          {restaurantLogo ? (
+            <img 
+              src={restaurantLogo} 
+              alt="لوگوی رستوران"
+              style={{ 
+                height: '32px', 
+                maxWidth: collapsed ? '32px' : '120px',
+                objectFit: 'contain'
+              }} 
+            />
+          ) : (
+            <CrownOutlined style={{ fontSize: '24px', color: '#1890ff' }} />
+          )}
+          {!collapsed && (
+            <Text 
+              strong 
+              style={{ 
+                marginLeft: '8px', 
+                color: '#1890ff',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                maxWidth: '140px'
+              }}
+            >
+              {restaurantData.name || 'A-DROP'}
+            </Text>
+          )}
         </div>
         
         <Menu

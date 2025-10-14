@@ -1,0 +1,220 @@
+{
+  "restaurant_info": {
+    "name": "A-DROP",
+    "type": "رستوران مدرن",
+    "cuisine": ["ایرانی", "بین‌المللی", "فست فود"],
+    "location": "تهران، ایران",
+    "hours": {
+      "weekdays": "10:00 - 23:00",
+      "weekends": "10:00 - 24:00"
+    },
+    "contact": {
+      "phone": "021-12345678",
+      "website": "adrop.restaurant",
+      "address": "تهران، خیابان ولیعصر"
+    },
+    "features": [
+      "سفارش آنلاین",
+      "تحویل درب منزل", 
+      "رزرو میز",
+      "پرداخت آنلاین",
+      "برنامه وفاداری"
+    ]
+  },
+  
+  "menu_categories": [
+    {
+      "id": "appetizers",
+      "name": "پیش غذا",
+      "description": "پیش غذاهای خوشمزه و تازه",
+      "items": [
+        {
+          "name": "سالاد سبز",
+          "price": 45000,
+          "description": "سالاد تازه با سبزیجات محلی",
+          "ingredients": ["کاهو", "گوجه", "خیار", "پیاز"],
+          "allergens": [],
+          "vegetarian": true,
+          "preparation_time": 10
+        },
+        {
+          "name": "کشک بادمجان",
+          "price": 65000,
+          "description": "بادمجان کبابی با کشک خوشمزه",
+          "ingredients": ["بادمجان", "کشک", "سیر", "نعنا"],
+          "allergens": ["لبنیات"],
+          "vegetarian": true,
+          "preparation_time": 15
+        }
+      ]
+    },
+    {
+      "id": "main_dishes",
+      "name": "غذاهای اصلی",
+      "description": "غذاهای اصلی سنتی و مدرن",
+      "items": [
+        {
+          "name": "چلو کباب کوبیده",
+          "price": 180000,
+          "description": "کباب کوبیده تازه با برنج ایرانی",
+          "ingredients": ["گوشت چرخ کرده", "برنج", "گوجه", "پیاز"],
+          "allergens": [],
+          "vegetarian": false,
+          "preparation_time": 25
+        },
+        {
+          "name": "زرشک پلو با مرغ",
+          "price": 165000,
+          "description": "برنج زعفرانی با مرغ و زرشک",
+          "ingredients": ["مرغ", "برنج", "زرشک", "زعفران"],
+          "allergens": [],
+          "vegetarian": false,
+          "preparation_time": 30
+        },
+        {
+          "name": "پیتزا مخصوص",
+          "price": 195000,
+          "description": "پیتزا با مواد تازه و پنیر اصل",
+          "ingredients": ["خمیر پیتزا", "پنیر موزارلا", "قارچ", "فلفل دلمه"],
+          "allergens": ["گلوتن", "لبنیات"],
+          "vegetarian": true,
+          "preparation_time": 20
+        }
+      ]
+    },
+    {
+      "id": "beverages",
+      "name": "نوشیدنی‌ها",
+      "description": "نوشیدنی‌های گرم و سرد",
+      "items": [
+        {
+          "name": "چای سنتی",
+          "price": 25000,
+          "description": "چای تازه دم با قند",
+          "ingredients": ["چای", "قند"],
+          "allergens": [],
+          "vegetarian": true,
+          "preparation_time": 5
+        },
+        {
+          "name": "قهوه اسپرسو",
+          "price": 45000,
+          "description": "قهوه تازه برشته شده",
+          "ingredients": ["دانه قهوه"],
+          "allergens": [],
+          "vegetarian": true,
+          "preparation_time": 5
+        },
+        {
+          "name": "آب انار طبیعی",
+          "price": 35000,
+          "description": "آب انار تازه بدون افزودنی",
+          "ingredients": ["انار طبیعی"],
+          "allergens": [],
+          "vegetarian": true,
+          "preparation_time": 3
+        }
+      ]
+    },
+    {
+      "id": "desserts",
+      "name": "دسر",
+      "description": "دسرهای خوشمزه و شیرین",
+      "items": [
+        {
+          "name": "فالوده شیرازی",
+          "price": 55000,
+          "description": "فالوده سنتی با آب لیمو",
+          "ingredients": ["نشاسته", "شربت", "بستنی", "آب لیمو"],
+          "allergens": ["لبنیات"],
+          "vegetarian": true,
+          "preparation_time": 8
+        },
+        {
+          "name": "باقلوا",
+          "price": 65000,
+          "description": "باقلوای تازه با عسل",
+          "ingredients": ["خمیر یوفکا", "پسته", "عسل"],
+          "allergens": ["گلوتن", "آجیل"],
+          "vegetarian": true,
+          "preparation_time": 5
+        }
+      ]
+    }
+  ],
+
+  "services": {
+    "delivery": {
+      "available": true,
+      "fee": 15000,
+      "free_delivery_minimum": 200000,
+      "estimated_time": "30-45 دقیقه",
+      "coverage_areas": ["تهران", "کرج"]
+    },
+    "reservation": {
+      "available": true,
+      "advance_booking": "2 ساعت",
+      "max_party_size": 12,
+      "special_occasions": true
+    },
+    "loyalty_program": {
+      "available": true,
+      "points_per_toman": 1,
+      "redemption_rate": 100,
+      "benefits": ["تخفیف", "غذای رایگان", "اولویت رزرو"]
+    }
+  },
+
+  "operational_info": {
+    "kitchen_capacity": {
+      "max_concurrent_orders": 25,
+      "staff_count": {
+        "chefs": 4,
+        "assistants": 6,
+        "servers": 8
+      }
+    },
+    "peak_hours": ["12:00-14:00", "19:00-21:00"],
+    "busy_days": ["پنج‌شنبه", "جمعه"],
+    "special_events": {
+      "happy_hour": "16:00-18:00 (20% تخفیف نوشیدنی)",
+      "weekend_breakfast": "شنبه و یکشنبه 8:00-11:00"
+    }
+  },
+
+  "ai_training_data": {
+    "common_questions": [
+      {
+        "question": "ساعت کاری رستوران چیست؟",
+        "answer": "رستوران A-DROP روزهای شنبه تا چهارشنبه از ساعت 10 صبح تا 11 شب و پنج‌شنبه و جمعه تا 12 شب باز است."
+      },
+      {
+        "question": "آیا تحویل درب منزل دارید؟",
+        "answer": "بله، ما تحویل درب منزل در تهران و کرج داریم. هزینه ارسال 15,000 تومان است و برای سفارش‌های بالای 200,000 تومان رایگان است."
+      },
+      {
+        "question": "چه غذاهای گیاهی دارید؟",
+        "answer": "ما انواع غذاهای گیاهی داریم مثل سالاد سبز، کشک بادمجان، پیتزا مخصوص، و دسرهای مختلف. همه غذاها با مواد تازه و محلی تهیه می‌شوند."
+      },
+      {
+        "question": "زمان آماده‌سازی غذا چقدر است؟",
+        "answer": "زمان آماده‌سازی بسته به نوع غذا متفاوت است. پیش غذاها 10-15 دقیقه، غذاهای اصلی 20-30 دقیقه و نوشیدنی‌ها 3-5 دقیقه زمان می‌برند."
+      },
+      {
+        "question": "آیا رزرو میز لازم است؟",
+        "answer": "رزرو میز اجباری نیست اما توصیه می‌شود، خصوصاً در ساعات شلوغی (12-14 و 19-21) و آخر هفته‌ها. حداقل 2 ساعت قبل رزرو کنید."
+      }
+    ],
+    "allergen_info": {
+      "dairy": "لبنیات: پنیر، شیر، کره، کشک",
+      "gluten": "گلوتن: گندم، آرد، خمیر پیتزا، نان",
+      "nuts": "آجیل: پسته، بادام، گردو"
+    },
+    "price_ranges": {
+      "appetizers": "25,000 - 65,000 تومان",
+      "main_dishes": "165,000 - 195,000 تومان", 
+      "beverages": "25,000 - 45,000 تومان",
+      "desserts": "55,000 - 65,000 تومان"
+    }
+  }
+}

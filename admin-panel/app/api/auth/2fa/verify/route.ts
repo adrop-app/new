@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
     const body: VerifyRequest = await request.json()
     const { code, method, secret } = body
 
-    console.log('🔐 2FA Verify API called:', { method, code: code.substring(0, 2) + '****' })
+    // console.log('🔐 2FA Verify API called:', { method, code: code.substring(0, 2) + '****' }) // حذف شد برای امنیت
 
     if (!code || code.length !== 6) {
       return NextResponse.json({
@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
       })
 
       if (verified) {
-        console.log('✅ 2FA App verification successful')
+        // console.log('✅ 2FA App verification successful') // حذف شد برای امنیت
         return NextResponse.json({
           success: true,
           method: 'app',
@@ -54,11 +54,11 @@ export async function POST(request: NextRequest) {
 
     if (method === 'sms' || method === 'email') {
       // در پروژه واقعی، کد از دیتابیس خوانده می‌شود
-      // برای نمایش، هر کد 6 رقمی را قبول می‌کنیم
-      const isValidCode = /^\d{6}$/.test(code)
+      // فعلاً کد تست "123456" را قبول می‌کنیم
+      const validTestCode = '123456'
       
-      if (isValidCode) {
-        console.log(`✅ 2FA ${method} verification successful`)
+      if (code === validTestCode) {
+        // console.log(`✅ 2FA ${method} verification successful`) // حذف شد برای امنیت
         return NextResponse.json({
           success: true,
           method: method,
@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
       } else {
         return NextResponse.json({
           success: false,
-          error: 'کد تأیید نامعتبر است'
+          error: `کد تأیید نامعتبر است. برای تست از کد ${validTestCode} استفاده کنید`
         }, { status: 400 })
       }
     }

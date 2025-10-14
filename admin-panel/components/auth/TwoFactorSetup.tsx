@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { 
   Card, 
   Steps, 
@@ -42,6 +42,30 @@ export default function TwoFactorSetup({ userId, onSetupComplete, onCancel }: Tw
   const [secretKey, setSecretKey] = useState('')
   const [backupCodes, setBackupCodes] = useState<string[]>([])
   const [verificationCode, setVerificationCode] = useState('')
+  const [userContact, setUserContact] = useState('')
+  const [isContactValid, setIsContactValid] = useState(false)
+  const [userProfile, setUserProfile] = useState<any>(null)
+
+  // بارگیری اطلاعات کاربر هنگام شروع
+  useEffect(() => {
+    const loadUserProfile = async () => {
+      try {
+        const response = await fetch('/api/user/profile')
+        if (response.ok) {
+          const data = await response.json()
+          setUserProfile(data.user)
+          // اگر ایمیل یا شماره موجود است، از آن استفاده کن
+          if (data.user.email) {
+            setUserContact(data.user.email)
+            setIsContactValid(true)
+          }
+        }
+      } catch (error) {
+        console.log('Could not load user profile')
+      }
+    }
+    loadUserProfile()
+  }, [])
 
   const methods = [
     {
@@ -73,8 +97,10 @@ export default function TwoFactorSetup({ userId, onSetupComplete, onCancel }: Tw
       description: 'نوع احراز هویت دو مرحله‌ای را انتخاب کنید'
     },
     {
-      title: 'پیکربندی',
-      description: 'تنظیمات مربوط به روش انتخابی را انجام دهید'
+      title: selectedMethod === 'app' ? 'پیکربندی' : 'اطلاعات تماس',
+      description: selectedMethod === 'app' 
+        ? 'تنظیمات مربوط به روش انتخابی را انجام دهید'
+        : 'شماره موبایل یا ایمیل خود را وارد کنید'
     },
     {
       title: 'تأیید',
@@ -90,6 +116,23 @@ export default function TwoFactorSetup({ userId, onSetupComplete, onCancel }: Tw
     try {
       setLoading(true)
       
+      // تولید کلید مخفی کوتاه و معتبر
+      const generateSecret = () => {
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+        let result = ''
+        for (let i = 0; i < 16; i++) {
+          result += chars.charAt(Math.floor(Math.random() * chars.length))
+        }
+        return result
+      }
+
+      const secret = generateSecret()
+      const issuer = 'A-DROP'
+      const accountName = `user${userId || '123'}`
+      
+      // ایجاد URL کوتاه و معتبر برای QR Code
+      const qrUrl = `otpauth://totp/${issuer}:${accountName}?secret=${secret}&issuer=${issuer}`
+      
       // شبیه‌سازی API برای تولید QR Code
       const response = await fetch('/api/auth/2fa/setup', {
         method: 'POST',
@@ -102,19 +145,22 @@ export default function TwoFactorSetup({ userId, onSetupComplete, onCancel }: Tw
       
       if (response.ok) {
         const data = await response.json()
-        setQrCode(data.qrCode || 'otpauth://totp/A-DROP:user@example.com?secret=JBSWY3DPEHPK3PXP&issuer=A-DROP')
-        setSecretKey(data.secret || 'JBSWY3DPEHPK3PXP')
+        setQrCode(data.qrCode || qrUrl)
+        setSecretKey(data.secret || secret)
         setCurrentStep(1)
       } else {
         // فالبک برای حالت نمایش
-        setQrCode('otpauth://totp/A-DROP:user@example.com?secret=JBSWY3DPEHPK3PXP&issuer=A-DROP')
-        setSecretKey('JBSWY3DPEHPK3PXP')
+        setQrCode(qrUrl)
+        setSecretKey(secret)
         setCurrentStep(1)
       }
     } catch (error) {
-      // فالبک برای حالت نمایش
-      setQrCode('otpauth://totp/A-DROP:user@example.com?secret=JBSWY3DPEHPK3PXP&issuer=A-DROP')
-      setSecretKey('JBSWY3DPEHPK3PXP')
+      // فالبک برای حالت نمایش - کلید ساده و کوتاه
+      const fallbackSecret = 'JBSWY3DPEHPK3PXP'
+      const fallbackQR = `otpauth://totp/A-DROP:demo?secret=${fallbackSecret}&issuer=A-DROP`
+      
+      setQrCode(fallbackQR)
+      setSecretKey(fallbackSecret)
       setCurrentStep(1)
       message.info('حالت نمایش - QR Code تولید شد')
     } finally {
@@ -123,6 +169,21 @@ export default function TwoFactorSetup({ userId, onSetupComplete, onCancel }: Tw
   }
 
   const setupSMSOrEmail = async () => {
+    // بررسی اعتبار شماره موبایل یا ایمیل
+    if (selectedMethod === 'sms') {
+      const phoneRegex = /^(\+98|0)?9\d{9}$/
+      if (!phoneRegex.test(userContact)) {
+        message.error('لطفاً شماره موبایل معتبر وارد کنید (مثال: 09123456789)')
+        return
+      }
+    } else if (selectedMethod === 'email') {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+      if (!emailRegex.test(userContact)) {
+        message.error('لطفاً ایمیل معتبر وارد کنید')
+        return
+      }
+    }
+
     try {
       setLoading(true)
       
@@ -131,21 +192,23 @@ export default function TwoFactorSetup({ userId, onSetupComplete, onCancel }: Tw
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
           method: selectedMethod,
-          contact: selectedMethod === 'sms' ? '+98901234567' : 'user@example.com'
+          contact: userContact
         })
       })
       
       if (response.ok) {
+        const data = await response.json()
         setCurrentStep(2)
-        message.success(`کد تأیید به ${selectedMethod === 'sms' ? 'شماره تلفن' : 'ایمیل'} شما ارسال شد`)
+        message.success(`کد تأیید به ${selectedMethod === 'sms' ? 'شماره ' + userContact : 'ایمیل ' + userContact} ارسال شد`)
+        if (data.note) {
+          message.info(data.note)
+        }
       } else {
-        // فالبک برای نمایش
-        setCurrentStep(2)
-        message.info(`حالت نمایش - کد تأیید ارسال شده فرض می‌شود`)
+        const error = await response.json()
+        message.error(error.message || 'خطا در ارسال کد تأیید')
       }
     } catch (error) {
-      setCurrentStep(2)
-      message.info(`حالت نمایش - کد تأیید ارسال شده فرض می‌شود`)
+      message.error('خطا در ارسال کد تأیید')
     } finally {
       setLoading(false)
     }
@@ -165,11 +228,14 @@ export default function TwoFactorSetup({ userId, onSetupComplete, onCancel }: Tw
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
           code: verificationCode,
-          method: selectedMethod
+          method: selectedMethod,
+          secret: selectedMethod === 'app' ? secretKey : undefined
         })
       })
       
-      if (response.ok) {
+      const data = await response.json()
+      
+      if (response.ok && data.success) {
         // تولید کدهای پشتیبان
         const codes = Array.from({length: 10}, () => 
           Math.random().toString(36).substring(2, 10).toUpperCase()
@@ -178,21 +244,10 @@ export default function TwoFactorSetup({ userId, onSetupComplete, onCancel }: Tw
         setCurrentStep(3)
         message.success('احراز هویت دو مرحله‌ای با موفقیت فعال شد')
       } else {
-        // فالبک برای نمایش
-        const codes = Array.from({length: 10}, () => 
-          Math.random().toString(36).substring(2, 10).toUpperCase()
-        )
-        setBackupCodes(codes)
-        setCurrentStep(3)
-        message.success('حالت نمایش - 2FA فعال شد')
+        message.error(data.error || 'کد تأیید نامعتبر است')
       }
     } catch (error) {
-      const codes = Array.from({length: 10}, () => 
-        Math.random().toString(36).substring(2, 10).toUpperCase()
-      )
-      setBackupCodes(codes)
-      setCurrentStep(3)
-      message.success('حالت نمایش - 2FA فعال شد')
+      message.error('خطا در تأیید کد')
     } finally {
       setLoading(false)
     }
@@ -223,7 +278,8 @@ export default function TwoFactorSetup({ userId, onSetupComplete, onCancel }: Tw
     onSetupComplete?.(selectedMethod, {
       secret: secretKey,
       backupCodes: backupCodes,
-      verified: true
+      verified: true,
+      contact: userContact
     })
   }
 
@@ -289,12 +345,75 @@ export default function TwoFactorSetup({ userId, onSetupComplete, onCancel }: Tw
               if (selectedMethod === 'app') {
                 generateQRCode()
               } else {
-                setupSMSOrEmail()
+                setCurrentStep(1) // برو به مرحله وارد کردن شماره/ایمیل
               }
             }}
             loading={loading}
           >
             ادامه
+          </Button>
+        </Space>
+      </div>
+    </div>
+  )
+
+  const renderContactInput = () => (
+    <div style={{ textAlign: 'center' }}>
+      <Title level={4}>
+        {selectedMethod === 'sms' ? <MobileOutlined /> : <MailOutlined />} 
+        {selectedMethod === 'sms' ? ' شماره موبایل' : ' آدرس ایمیل'}
+      </Title>
+      
+      <Alert
+        message={selectedMethod === 'sms' ? 'شماره موبایل خود را وارد کنید' : 'آدرس ایمیل خود را وارد کنید'}
+        description={
+          selectedMethod === 'sms' 
+            ? 'کد تأیید به این شماره ارسال خواهد شد' 
+            : 'کد تأیید به این ایمیل ارسال خواهد شد'
+        }
+        type="info"
+        showIcon
+        style={{ marginBottom: '24px', textAlign: 'right' }}
+      />
+
+      <div style={{ maxWidth: '300px', margin: '0 auto 24px' }}>
+        <Input
+          placeholder={selectedMethod === 'sms' ? '09123456789' : 'your@email.com'}
+          value={userContact}
+          onChange={(e) => {
+            setUserContact(e.target.value)
+            // بررسی اعتبار آنی
+            if (selectedMethod === 'sms') {
+              const phoneRegex = /^(\+98|0)?9\d{9}$/
+              setIsContactValid(phoneRegex.test(e.target.value))
+            } else {
+              const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+              setIsContactValid(emailRegex.test(e.target.value))
+            }
+          }}
+          size="large"
+          style={{ textAlign: 'center' }}
+          status={userContact && !isContactValid ? 'error' : ''}
+        />
+        {userContact && !isContactValid && (
+          <div style={{ color: '#ff4d4f', fontSize: '12px', marginTop: '4px' }}>
+            {selectedMethod === 'sms' ? 'شماره موبایل نامعتبر' : 'ایمیل نامعتبر'}
+          </div>
+        )}
+      </div>
+
+      <div style={{ textAlign: 'center' }}>
+        <Space>
+          <Button onClick={() => setCurrentStep(0)}>
+            بازگشت
+          </Button>
+          <Button 
+            type="primary" 
+            onClick={setupSMSOrEmail}
+            loading={loading}
+            disabled={!isContactValid}
+          >
+            ارسال کد تأیید
           </Button>
         </Space>
       </div>
@@ -318,7 +437,31 @@ export default function TwoFactorSetup({ userId, onSetupComplete, onCancel }: Tw
       />
 
       <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '24px' }}>
-        <QRCode value={qrCode} size={200} />
+        {qrCode && qrCode.length < 300 ? (
+          <QRCode 
+            value={qrCode} 
+            size={200}
+            errorLevel="M"
+            includeMargin={false}
+          />
+        ) : (
+          <div style={{ 
+            width: '200px', 
+            height: '200px', 
+            border: '2px dashed #d9d9d9',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexDirection: 'column',
+            gap: '8px'
+          }}>
+            <QrcodeOutlined style={{ fontSize: '48px', color: '#d9d9d9' }} />
+            <Text type="secondary" style={{ textAlign: 'center', fontSize: '12px' }}>
+              QR Code خیلی طولانی است<br/>
+              از کلید مخفی استفاده کنید
+            </Text>
+          </div>
+        )}
       </div>
 
       <Card size="small" style={{ marginBottom: '24px' }}>
@@ -362,7 +505,7 @@ export default function TwoFactorSetup({ userId, onSetupComplete, onCancel }: Tw
       <Paragraph>
         {selectedMethod === 'app' 
           ? 'کد 6 رقمی نمایش داده شده در اپلیکیشن احراز هویت خود را وارد کنید:'
-          : `کد 6 رقمی ارسال شده به ${selectedMethod === 'sms' ? 'شماره تلفن' : 'ایمیل'} خود را وارد کنید:`
+          : `کد 6 رقمی ارسال شده به ${selectedMethod === 'sms' ? userContact : userContact} را وارد کنید:`
         }
       </Paragraph>
 
@@ -383,7 +526,7 @@ export default function TwoFactorSetup({ userId, onSetupComplete, onCancel }: Tw
 
       <div style={{ textAlign: 'center' }}>
         <Space>
-          <Button onClick={() => setCurrentStep(selectedMethod === 'app' ? 1 : 0)}>
+          <Button onClick={() => setCurrentStep(selectedMethod === 'app' ? 1 : 1)}>
             بازگشت
           </Button>
           <Button 
@@ -467,7 +610,11 @@ export default function TwoFactorSetup({ userId, onSetupComplete, onCancel }: Tw
       case 0:
         return renderMethodSelection()
       case 1:
-        return selectedMethod === 'app' ? renderAppSetup() : renderVerification()
+        if (selectedMethod === 'app') {
+          return renderAppSetup()
+        } else {
+          return renderContactInput()
+        }
       case 2:
         return renderVerification()
       case 3:

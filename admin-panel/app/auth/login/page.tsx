@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Form, Input, Checkbox, Card, App, Space, Divider, Typography } from 'antd';
 import { UserOutlined, LockOutlined, LoginOutlined, MailOutlined } from '@ant-design/icons';
 import { useAuth } from '@/components/providers/AuthProvider';
+import TwoFactorChallenge from '@/components/auth/TwoFactorChallenge';
 
 export default function LoginPage() {
   return (
@@ -23,13 +24,15 @@ function LoginPageContent() {
   const [resetStep, setResetStep] = useState<'email' | 'code'>('email');
   const router = useRouter();
   const { login } = useAuth();
+  const [show2FA, setShow2FA] = useState(false);
+  const [postLoginData, setPostLoginData] = useState<{ token: string; user: any } | null>(null);
 
   const handleLogin = async (values: any) => {
     setLoading(true);
-    console.log('🔍 Starting login process...', values);
+    // console.log('🔍 Starting login process...', values); // حذف شد برای امنیت
     
     try {
-      console.log('📡 Sending login request...');
+      // console.log('📡 Sending login request...'); // حذف شد برای امنیت
           const response = await fetch('/api/auth/login', {
             method: 'POST',
             headers: {
@@ -43,25 +46,40 @@ function LoginPageContent() {
             }),
           });
 
-      console.log('📊 Response status:', response.status);
+      // console.log('📊 Response status:', response.status); // حذف شد برای امنیت
       const data = await response.json();
-      console.log('📋 Response data:', data);
+      // console.log('📋 Response data:', data); // حذف شد برای امنیت
 
       if (response.ok) {
-        console.log('✅ Login successful!');
-        
-        // Use AuthProvider's login method
-        login(data.token, data.user);
-        message.success(data.message);
+        // console.log('✅ Login password verified. Checking 2FA...'); // حذف شد برای امنیت
+        // Check if any 2FA methods are enabled
+        let need2FA = false;
+        try {
+          const raw = typeof window !== 'undefined' ? localStorage.getItem('user2FA') : null;
+          if (raw) {
+            const st = JSON.parse(raw);
+            need2FA = !!(st?.app?.enabled || st?.sms?.enabled || st?.email?.enabled);
+          }
+        } catch {}
+
+        if (need2FA) {
+          setPostLoginData({ token: data.token, user: data.user });
+          setShow2FA(true);
+          message.info('لطفاً کدهای 2FA را تایید کنید');
+        } else {
+          // No 2FA required, complete login
+          login(data.token, data.user);
+          message.success(data.message);
+        }
       } else {
-        console.log('❌ Login failed:', data.message);
+        // console.log('❌ Login failed:', data.message); // حذف شد برای امنیت
         message.error(data.message);
       }
     } catch (error) {
-      console.error('🚨 Login error:', error);
+      // console.error('🚨 Login error:', error); // حذف شد برای امنیت
       message.error('خطا در ارتباط با سرور');
     } finally {
-      console.log('🏁 Login process finished');
+      // console.log('🏁 Login process finished'); // حذف شد برای امنیت
       setLoading(false);
     }
   };
@@ -184,6 +202,18 @@ function LoginPageContent() {
         }}
         styles={{ body: { padding: '40px 32px' } }}
       >
+        <TwoFactorChallenge
+          open={show2FA}
+          onCancel={() => setShow2FA(false)}
+          onComplete={() => {
+            if (postLoginData) {
+              login(postLoginData.token, postLoginData.user);
+              message.success('ورود موفق');
+              setShow2FA(false);
+              setPostLoginData(null);
+            }
+          }}
+        />
         <div style={{ textAlign: 'center', marginBottom: '32px' }}>
           <h1 style={{ 
             color: '#667eea', 

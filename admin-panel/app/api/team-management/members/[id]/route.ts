@@ -3,169 +3,304 @@
 // ===============================================
 
 import { NextRequest, NextResponse } from 'next/server';
+import type { Personnel } from '@/types/team-management';
 
+// Simple mock data - synchronized with main route
+const mockMembers: Personnel[] = [
+  {
+    id: 'member-001',
+    personalInfo: {
+      firstName: 'علی',
+      lastName: 'احمدی',
+      nationalId: '1234567890',
+      email: 'ali.ahmadi@example.com',
+      phone: '09123456789',
+      avatar: undefined,
+      address: 'تهران، خیابان ولیعصر، پلاک 123',
+      emergencyContact: {
+        name: 'مریم احمدی',
+        phone: '09123456788',
+        relation: 'همسر'
+      },
+      birthDate: new Date('1990-01-01')
+    },
+    workInfo: {
+      employeeCode: '1000',
+      department: 'آشپزخانه',
+      position: 'سرآشپز',
+      hireDate: new Date('2023-01-01'),
+      salary: 15000000,
+      workType: 'full-time'
+    },
+    documents: {},
+    roleId: 'role-001',
+    status: 'active',
+    createdAt: new Date('2023-01-01'),
+    updatedAt: new Date(),
+    username: 'ali_chef',
+    email: 'ali.ahmadi@example.com',
+    roles: ['role-001']
+  },
+  {
+    id: 'member-002', 
+    personalInfo: {
+      firstName: 'سارا',
+      lastName: 'محمدی',
+      nationalId: '1234567891',
+      email: 'sara.mohammadi@example.com',
+      phone: '09123456790',
+      avatar: undefined,
+      address: 'تهران، خیابان آزادی، پلاک 456',
+      emergencyContact: {
+        name: 'احمد محمدی',
+        phone: '09123456791',
+        relation: 'پدر'
+      },
+      birthDate: new Date('1992-05-15')
+    },
+    workInfo: {
+      employeeCode: '1001',
+      department: 'صندوق',
+      position: 'صندوقدار',
+      hireDate: new Date('2023-02-01'),
+      salary: 12000000,
+      workType: 'full-time'
+    },
+    documents: {},
+    roleId: 'role-002',
+    status: 'active',
+    createdAt: new Date('2023-02-01'),
+    updatedAt: new Date(),
+    username: 'sara_cashier',
+    email: 'sara.mohammadi@example.com',
+    roles: ['role-002']
+  },
+  {
+    id: 'member-003',
+    personalInfo: {
+      firstName: 'محمد',
+      lastName: 'کریمی',
+      nationalId: '1234567892',
+      email: 'mohammad.karimi@example.com',
+      phone: '09123456792',
+      avatar: undefined,
+      address: 'تهران، خیابان فردوسی، پلاک 789',
+      emergencyContact: {
+        name: 'فاطمه کریمی',
+        phone: '09123456793',
+        relation: 'همسر'
+      },
+      birthDate: new Date('1988-03-20')
+    },
+    workInfo: {
+      employeeCode: '1002',
+      department: 'گارسون',
+      position: 'سرگارسون',
+      hireDate: new Date('2023-04-01'),
+      salary: 10000000,
+      workType: 'full-time'
+    },
+    documents: {},
+    roleId: 'role-003',
+    status: 'active',
+    createdAt: new Date('2023-04-01'),
+    updatedAt: new Date(),
+    username: 'mohammad_waiter',
+    email: 'mohammad.karimi@example.com',
+    roles: ['role-003']
+  },
+  {
+    id: 'member-004',
+    personalInfo: {
+      firstName: 'زهرا',
+      lastName: 'حسینی',
+      nationalId: '1234567893',
+      email: 'zahra.hosseini@example.com',
+      phone: '09123456794',
+      avatar: undefined,
+      address: 'تهران، خیابان انقلاب، پلاک 321',
+      emergencyContact: {
+        name: 'حسن حسینی',
+        phone: '09123456795',
+        relation: 'پدر'
+      },
+      birthDate: new Date('1995-07-10')
+    },
+    workInfo: {
+      employeeCode: '1003',
+      department: 'مدیریت',
+      position: 'مدیر شیفت',
+      hireDate: new Date('2023-05-01'),
+      salary: 18000000,
+      workType: 'full-time'
+    },
+    documents: {},
+    roleId: 'role-004',
+    status: 'active',
+    createdAt: new Date('2023-05-01'),
+    updatedAt: new Date(),
+    username: 'zahra_manager',
+    email: 'zahra.hosseini@example.com',
+    roles: ['role-004']
+  },
+  {
+    id: 'member-005',
+    personalInfo: {
+      firstName: 'حسن',
+      lastName: 'رضایی',
+      nationalId: '1234567894',
+      email: 'hassan.rezaei@example.com',
+      phone: '09123456796',
+      avatar: undefined,
+      address: 'تهران، خیابان کریمخان، پلاک 654',
+      emergencyContact: {
+        name: 'مریم رضایی',
+        phone: '09123456797',
+        relation: 'مادر'
+      },
+      birthDate: new Date('1993-11-25')
+    },
+    workInfo: {
+      employeeCode: '1004',
+      department: 'نظافت',
+      position: 'نظافتچی',
+      hireDate: new Date('2023-06-01'),
+      salary: 8000000,
+      workType: 'part-time'
+    },
+    documents: {},
+    roleId: 'role-005',
+    status: 'active',
+    createdAt: new Date('2023-06-01'),
+    updatedAt: new Date(),
+    username: 'hassan_cleaner',
+    email: 'hassan.rezaei@example.com',
+    roles: ['role-005']
+  }
+];
+
+// GET /api/team-management/members/[id]
 export async function GET(
-  request: NextRequest,
+  req: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
     const { id } = params;
 
-    // Mock data - در محیط واقعی از دیتابیس دریافت کنید
-    const mockMember = {
-      id: id,
-      personalInfo: {
-        firstName: 'مجید',
-        lastName: 'احمدی',
-        nationalId: '1234567890',
-        email: 'majid@example.com',
-        phone: '09123456789',
-        avatar: '',
-        address: {
-          street: 'خیابان آزادی',
-          city: 'تهران',
-          state: 'تهران',
-          postalCode: '1234567890',
-          country: 'ایران'
-        },
-        emergencyContact: {
-          name: 'زهرا احمدی',
-          phone: '09987654321',
-          relation: 'همسر'
-        },
-        dateOfBirth: new Date('1990-01-01'),
-        maritalStatus: 'married',
-        education: 'دیپلم',
-        documents: []
-      },
-      workInfo: {
-        employeeCode: 'EMP001',
-        hireDate: new Date('2023-01-01'),
-        department: 'kitchen',
-        position: 'سرآشپز',
-        role: {
-          id: 'kitchen_chef',
-          name: 'chef',
-          displayName: 'سرآشپز',
-          department: 'kitchen',
-          permissions: [],
-          level: 2,
-          description: 'مسئول آشپزخانه',
-          responsibilities: ['تهیه غذا', 'مدیریت آشپزخانه'],
-          requirements: ['تجربه آشپزی'],
-          isActive: true
-        },
-        salary: {
-          baseSalary: 15000000,
-          hourlyRate: 50000,
-          overtimeRate: 75000,
-          bonuses: 0,
-          deductions: 0,
-          currency: 'IRR',
-          paymentMethod: 'bank'
-        },
-        workType: 'fullTime'
-      },
-      shiftSchedule: {
-        id: 'sch1',
-        employeeId: id,
-        type: 'fixed_daily',
-        pattern: {
-          name: 'شیفت صبح',
-          description: 'شیفت صبح 8 تا 16',
-          repeatCycle: 1,
-          workDaysInCycle: 6,
-          restDaysInCycle: 1
-        },
-        workDays: [
-          {
-            dayOfWeek: 1,
-            startTime: '08:00',
-            endTime: '16:00',
-            breakDuration: 60,
-            isWorkDay: true
-          }
-        ],
-        startDate: new Date('2023-01-01'),
-        isActive: true,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      },
-      performance: {
-        attendanceRate: 95,
-        punctualityScore: 90,
-        customerRating: 4.5,
-        productivityScore: 88,
-        teamworkRating: 92,
-        lastEvaluation: new Date(),
-        evaluations: []
-      },
-      permissions: ['kitchen.manage', 'orders.read'],
-      status: 'active',
-      createdAt: new Date(),
-      updatedAt: new Date()
-    };
+    const member = mockMembers.find(member => member.id === id);
+    
+    if (!member) {
+      return NextResponse.json(
+        { success: false, error: 'پرسنل یافت نشد' },
+        { status: 404 }
+      );
+    }
 
     return NextResponse.json({
       success: true,
-      data: mockMember
+      data: member
     });
+
   } catch (error) {
-    console.error('Error fetching team member:', error);
+    console.error('Error fetching member:', error);
     return NextResponse.json(
-      { success: false, error: 'خطا در دریافت اطلاعات عضو' },
+      { 
+        success: false, 
+        error: 'خطا در دریافت اطلاعات پرسنل' 
+      },
       { status: 500 }
     );
   }
 }
 
+// PUT /api/team-management/members/[id]
 export async function PUT(
-  request: NextRequest,
+  req: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
     const { id } = params;
-    const updateData = await request.json();
+    const data = await req.json();
 
-    // Mock update - در محیط واقعی دیتابیس را بروزرسانی کنید
-    const updatedMember = {
-      id: id,
-      ...updateData,
+    const memberIndex = mockMembers.findIndex(member => member.id === id);
+    
+    if (memberIndex === -1) {
+      return NextResponse.json(
+        { success: false, error: 'پرسنل یافت نشد' },
+        { status: 404 }
+      );
+    }
+
+    // Update member
+    mockMembers[memberIndex] = {
+      ...mockMembers[memberIndex],
+      ...data,
       updatedAt: new Date()
     };
 
     return NextResponse.json({
       success: true,
-      data: updatedMember,
-      message: 'اطلاعات عضو با موفقیت بروزرسانی شد'
+      data: mockMembers[memberIndex],
+      message: 'اطلاعات پرسنل به‌روزرسانی شد'
     });
+
   } catch (error) {
-    console.error('Error updating team member:', error);
+    console.error('Error updating member:', error);
     return NextResponse.json(
-      { success: false, error: 'خطا در بروزرسانی اطلاعات عضو' },
+      { 
+        success: false, 
+        error: 'خطا در به‌روزرسانی پرسنل' 
+      },
       { status: 500 }
     );
   }
 }
 
+// DELETE /api/team-management/members/[id]
 export async function DELETE(
-  request: NextRequest,
+  req: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
     const { id } = params;
 
-    // Mock delete - در محیط واقعی از دیتابیس حذف کنید
-    console.log(`Deleting member with ID: ${id}`);
+    if (!id) {
+      return NextResponse.json(
+        { success: false, error: 'شناسه عضو الزامی است' },
+        { status: 400 }
+      );
+    }
+
+    const memberIndex = mockMembers.findIndex(member => member.id === id);
+    
+    if (memberIndex === -1) {
+      return NextResponse.json(
+        { success: false, error: 'پرسنل یافت نشد' },
+        { status: 404 }
+      );
+    }
+
+    // Remove member
+    const deletedMember = mockMembers.splice(memberIndex, 1)[0];
+
+    console.log('✅ Member deleted successfully:', { 
+      id: deletedMember.id, 
+      name: `${deletedMember.personalInfo.firstName} ${deletedMember.personalInfo.lastName}` 
+    });
 
     return NextResponse.json({
       success: true,
-      message: 'عضو با موفقیت حذف شد'
+      data: deletedMember,
+      message: 'پرسنل با موفقیت حذف شد'
     });
+
   } catch (error) {
-    console.error('Error deleting team member:', error);
+    console.error('❌ Error deleting member:', error);
     return NextResponse.json(
-      { success: false, error: 'خطا در حذف عضو' },
+      { 
+        success: false, 
+        error: 'خطا در حذف پرسنل' 
+      },
       { status: 500 }
     );
   }

@@ -1,0 +1,16 @@
+{
+  "name": "آشپز",
+  "description": "",
+  "address": "مشهد",
+  "phone": "",
+  "email": "",
+  "domain": "lyzara.ir",
+  "location": {
+    "lat": 36.5734263,
+    "lng": 59.1902253
+  },
+  "logo": "/uploads/logo-1756904959218.png",
+  "favicon": "/uploads/favicon-1756904959236.png",
+  "createdAt": "2025-09-03T13:09:03.182Z",
+  "updatedAt": "2025-09-13T08:33:24.546Z"
+}

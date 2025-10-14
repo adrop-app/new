@@ -7,6 +7,52 @@ datasource db {
   url      = "file:./dev.db"
 }
 
+// ————————————————————————————————
+// Integrations & Settings
+// ————————————————————————————————
+
+model IntegrationConfig {
+  id        String   @id @default(cuid())
+  kind      String   // 'payment' | 'sms'
+  provider  String
+  enabled   Boolean  @default(false)
+  sandbox   Boolean  @default(true)
+  settings  Json     // non-sensitive config
+  secrets   String?  // AES-GCM encrypted JSON of secrets
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([kind, provider], name: "idx_integration_kind_provider")
+  @@map("integration_configs")
+}
+
+model WebhookSubscription {
+  id        String   @id @default(cuid())
+  event     String   // e.g., 'payment.success', 'sms.failed'
+  url       String
+  enabled   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([event])
+  @@map("webhook_subscriptions")
+}
+
+model IntegrationLog {
+  id            String   @id @default(cuid())
+  source        String   // 'payment' | 'sms' | 'webhook'
+  provider      String?
+  level         String   // 'info' | 'warn' | 'error'
+  message       String
+  data          Json?
+  createdAt     DateTime @default(now())
+
+  @@index([source, createdAt])
+  @@map("integration_logs")
+}
+
+// NOTE: SecuritySettings model is defined later in the schema with extended fields
+
 model Category {
   id          String     @id @default(cuid())
   name        String
@@ -50,7 +96,7 @@ model MenuItem {
   rating          Float?      @default(0)
   reviewCount     Int         @default(0)
   soldCount       Int         @default(0)
-  department      Department  @default(KITCHEN)  // تعیین بخش مربوطه
+  department      Department  @default(KITCHEN) // تعیین بخش مربوطه
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
   category        Category    @relation(fields: [categoryId], references: [id])
@@ -65,29 +111,31 @@ model MenuItem {
 }
 
 model Order {
-  id              Int             @id @default(autoincrement())
-  orderNumber     String          @unique @default(cuid())
-  customerName    String?
-  customerPhone   String?
-  customerAddress String?
-  customerId      String?
-  status          OrderStatus     @default(PENDING)
-  type            OrderType       @default(DINE_IN)
-  totalAmount     Float
-  tax             Float?          @default(0)
-  discountAmount  Float?          @default(0)
-  total           Float?
-  paymentMethod   String?
-  paymentStatus   PaymentStatus   @default(PENDING)
-  notes           String?
-  tableNumber     Int?
-  priority        OrderPriority   @default(NORMAL)
-  estimatedTime   Int?            // به دقیقه
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
-  items           OrderItem[]
-  kitchenTickets  KitchenTicket[]
-  deliveries      Delivery[]
+  id                  Int                        @id @default(autoincrement())
+  orderNumber         String                     @unique @default(cuid())
+  customerName        String?
+  customerPhone       String?
+  customerAddress     String?
+  customerId          String?
+  status              OrderStatus                @default(PENDING)
+  type                OrderType                  @default(DINE_IN)
+  totalAmount         Float
+  tax                 Float?                     @default(0)
+  discountAmount      Float?                     @default(0)
+  total               Float?
+  paymentMethod       String?
+  paymentStatus       PaymentStatus              @default(PENDING)
+  notes               String?
+  tableNumber         Int?
+  priority            OrderPriority              @default(NORMAL)
+  estimatedTime       Int? // به دقیقه
+  createdAt           DateTime                   @default(now())
+  updatedAt           DateTime                   @updatedAt
+  items               OrderItem[]
+  kitchenTickets      KitchenTicket[]
+  deliveries          Delivery[]
+  loyaltyTransactions LoyaltyPointsTransaction[]
+  loyaltyRedemptions  LoyaltyRewardRedemption[]
 
   @@index([status])
   @@index([type])
@@ -98,18 +146,18 @@ model Order {
 }
 
 model OrderItem {
-  id              Int             @id @default(autoincrement())
-  orderId         Int
-  menuItemId      String
-  quantity        Int
-  price           Float
-  notes           String?
-  customizations  String?         // JSON برای تغییرات
-  allergens       String?         // JSON برای آلرژن‌ها
-  preparationTime Int?            // به دقیقه
-  createdAt       DateTime        @default(now())
-  menuItem        MenuItem        @relation(fields: [menuItemId], references: [id])
-  order           Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  id                 Int                 @id @default(autoincrement())
+  orderId            Int
+  menuItemId         String
+  quantity           Int
+  price              Float
+  notes              String?
+  customizations     String? // JSON برای تغییرات
+  allergens          String? // JSON برای آلرژن‌ها
+  preparationTime    Int? // به دقیقه
+  createdAt          DateTime            @default(now())
+  menuItem           MenuItem            @relation(fields: [menuItemId], references: [id])
+  order              Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
   kitchenTicketItems KitchenTicketItem[]
 
   @@index([orderId])
@@ -119,23 +167,23 @@ model OrderItem {
 
 // فیش‌های آشپزخانه (هر بخش یک فیش جداگانه)
 model KitchenTicket {
-  id              String              @id @default(cuid())
-  ticketNumber    String              @unique @default(cuid())
-  orderId         Int
-  department      Department
-  status          KitchenStatus       @default(PENDING)
-  priority        OrderPriority       @default(NORMAL)
-  assignedChef    String?
-  tableNumber     Int?
-  notes           String?
-  estimatedTime   Int?                // به دقیقه
-  startedAt       DateTime?
-  readyAt         DateTime?
-  servedAt        DateTime?
-  createdAt       DateTime            @default(now())
-  updatedAt       DateTime            @updatedAt
-  order           Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  items           KitchenTicketItem[]
+  id            String              @id @default(cuid())
+  ticketNumber  String              @unique @default(cuid())
+  orderId       Int
+  department    Department
+  status        KitchenStatus       @default(PENDING)
+  priority      OrderPriority       @default(NORMAL)
+  assignedChef  String?
+  tableNumber   Int?
+  notes         String?
+  estimatedTime Int? // به دقیقه
+  startedAt     DateTime?
+  readyAt       DateTime?
+  servedAt      DateTime?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  order         Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  items         KitchenTicketItem[]
 
   @@index([department])
   @@index([status])
@@ -147,18 +195,18 @@ model KitchenTicket {
 
 // آیتم‌های فیش آشپزخانه
 model KitchenTicketItem {
-  id              String          @id @default(cuid())
+  id              String            @id @default(cuid())
   kitchenTicketId String
   orderItemId     Int
   quantity        Int
   notes           String?
   status          KitchenItemStatus @default(PENDING)
-  preparationTime Int?            // به دقیقه
+  preparationTime Int? // به دقیقه
   startedAt       DateTime?
   completedAt     DateTime?
-  createdAt       DateTime        @default(now())
-  kitchenTicket   KitchenTicket   @relation(fields: [kitchenTicketId], references: [id], onDelete: Cascade)
-  orderItem       OrderItem       @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  createdAt       DateTime          @default(now())
+  kitchenTicket   KitchenTicket     @relation(fields: [kitchenTicketId], references: [id], onDelete: Cascade)
+  orderItem       OrderItem         @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
 
   @@index([kitchenTicketId])
   @@index([orderItemId])
@@ -168,83 +216,84 @@ model KitchenTicketItem {
 
 // Enums
 enum OrderStatus {
-  PENDING           // در انتظار تأیید
-  CONFIRMED         // تأیید شده
-  PREPARING         // در حال آماده‌سازی
-  READY             // آماده
-  SERVED            // سرو شده
-  CANCELLED         // لغو شده
-  COMPLETED         // کامل شده
-  REFUNDED          // بازگشت داده شده
+  PENDING // در انتظار تأیید
+  CONFIRMED // تأیید شده
+  PREPARING // در حال آماده‌سازی
+  READY // آماده
+  SERVED // سرو شده
+  CANCELLED // لغو شده
+  COMPLETED // کامل شده
+  REFUNDED // بازگشت داده شده
 }
 
 enum OrderType {
-  DINE_IN           // حضوری
-  TAKEAWAY          // بیرون‌بر
-  DELIVERY          // پیک
-  RESERVATION       // رزرو
+  DINE_IN // حضوری
+  TAKEAWAY // بیرون‌بر
+  DELIVERY // پیک
+  RESERVATION // رزرو
 }
 
 enum OrderPriority {
-  LOW               // کم
-  NORMAL            // عادی
-  HIGH              // زیاد
-  URGENT            // فوری
+  LOW // کم
+  NORMAL // عادی
+  HIGH // زیاد
+  URGENT // فوری
 }
 
 enum PaymentStatus {
-  PENDING           // در انتظار پرداخت
-  COMPLETED         // پرداخت شده
-  PARTIAL           // پرداخت جزئی
-  REFUNDED          // بازگشت داده شده
-  FAILED            // ناموفق
+  PENDING // در انتظار پرداخت
+  COMPLETED // پرداخت شده
+  PARTIAL // پرداخت جزئی
+  REFUNDED // بازگشت داده شده
+  FAILED // ناموفق
 }
 
 enum Department {
-  KITCHEN           // آشپزخانه
-  COFFEE_SHOP       // کافی شاپ
-  GRILL             // کباب‌پزی
-  DESSERT           // شیرینی‌پزی
-  HOOKAH            // قلیون‌سرا
-  BAR               // بار
-  BAKERY            // نانوایی
-  SALAD_BAR         // سالاد بار
+  KITCHEN // آشپزخانه
+  COFFEE_SHOP // کافی شاپ
+  GRILL // کباب‌پزی
+  DESSERT // شیرینی‌پزی
+  HOOKAH // قلیون‌سرا
+  BAR // بار
+  BAKERY // نانوایی
+  SALAD_BAR // سالاد بار
 }
 
 enum KitchenStatus {
-  PENDING           // در انتظار
-  ACCEPTED          // پذیرش شده
-  PREPARING         // در حال آماده‌سازی
-  READY             // آماده
-  SERVED            // سرو شده
-  CANCELLED         // لغو شده
+  PENDING // در انتظار
+  ACCEPTED // پذیرش شده
+  PREPARING // در حال آماده‌سازی
+  READY // آماده
+  SERVED // سرو شده
+  CANCELLED // لغو شده
 }
 
 enum KitchenItemStatus {
-  PENDING           // در انتظار
-  ACCEPTED          // پذیرفته شده
-  PREPARING         // در حال آماده‌سازی
-  READY             // آماده
-  SERVED            // سرو شد
-  CANCELLED         // لغو شد
+  PENDING // در انتظار
+  ACCEPTED // پذیرفته شده
+  PREPARING // در حال آماده‌سازی
+  READY // آماده
+  SERVED // سرو شد
+  CANCELLED // لغو شد
 }
 
 model Customer {
-  id          String               @id @default(cuid())
-  name        String
-  email       String?              @unique
-  phone       String               @unique
-  avatar      String?
-  dateOfBirth String?
-  gender      String?
-  tier        String               @default("Bronze")
-  status      String               @default("Active")
-  createdAt   DateTime             @default(now())
-  updatedAt   DateTime             @updatedAt
-  addresses   CustomerAddress[]
-  preferences CustomerPreferences?
-  stats       CustomerStats?
-  tags        CustomerTag[]
+  id            String               @id @default(cuid())
+  name          String
+  email         String?              @unique
+  phone         String               @unique
+  avatar        String?
+  dateOfBirth   String?
+  gender        String?
+  tier          String               @default("Bronze")
+  status        String               @default("Active")
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  addresses     CustomerAddress[]
+  preferences   CustomerPreferences?
+  stats         CustomerStats?
+  tags          CustomerTag[]
+  loyaltyMember LoyaltyMember?
 
   @@index([phone])
   @@index([email])
@@ -311,6 +360,86 @@ model CustomerTag {
 
   @@index([customerId])
   @@map("customer_tags")
+}
+
+// ————————————————————————————————
+// Support & Ticketing
+// ————————————————————————————————
+
+enum TicketStatus {
+  OPEN
+  PENDING
+  ANSWERED
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum TicketChannel {
+  PLATFORM
+  CUSTOMER
+}
+
+enum TicketSenderType {
+  CUSTOMER
+  ADMIN
+  AGENT
+  SYSTEM
+  AI
+}
+
+model TicketCategory {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tickets   Ticket[]
+
+  @@index([tenantId, name])
+  @@map("ticket_categories")
+}
+
+model Ticket {
+  id             String          @id @default(cuid())
+  tenantId       String
+  channel        TicketChannel
+  subject        String
+  status         TicketStatus    @default(OPEN)
+  priority       TicketPriority  @default(NORMAL)
+  assigneeId     String?
+  categoryId     String?
+  lastActivityAt DateTime        @default(now())
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  category       TicketCategory? @relation(fields: [categoryId], references: [id])
+  messages       TicketMessage[]
+
+  @@index([tenantId, channel])
+  @@index([tenantId, status])
+  @@index([tenantId, priority])
+  @@index([lastActivityAt])
+  @@map("tickets")
+}
+
+model TicketMessage {
+  id          String           @id @default(cuid())
+  ticketId    String
+  senderType  TicketSenderType
+  body        String
+  attachments Json?
+  isAI        Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  ticket      Ticket           @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId])
+  @@index([createdAt])
+  @@map("ticket_messages")
 }
 
 enum TableType {
@@ -443,7 +572,7 @@ enum UserStatus {
 model User {
   id        String     @id @default(cuid())
   email     String     @unique
-  password  String     // hashed with bcrypt
+  password  String // hashed with bcrypt
   name      String?
   firstName String?
   lastName  String?
@@ -454,7 +583,7 @@ model User {
   lastLogin DateTime?
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
-  
+
   // Relations
   userPermissions UserPermission[]
   activityLogs    ActivityLog[]
@@ -535,32 +664,32 @@ model InventoryCategory {
 }
 
 model InventoryItem {
-  id            String             @id @default(cuid())
-  name          String
-  description   String?
-  categoryId    String
-  sku           String?            @unique
-  unit          String             @default("piece")
-  currentStock  Int                @default(0)
-  minStock      Int                @default(0)
-  maxStock      Int?
-  unitPrice     Float              @default(0)
-  supplierName  String?
-  expiryDate    DateTime?
-  status        InventoryStatus    @default(IN_STOCK)
-  location      String?
-  notes         String?
-  isActive      Boolean            @default(true)
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
-  category      InventoryCategory  @relation(fields: [categoryId], references: [id])
-  movements     StockMovement[]
+  id           String            @id @default(cuid())
+  name         String
+  description  String?
+  categoryId   String
+  sku          String?           @unique
+  unit         String            @default("piece")
+  currentStock Int               @default(0)
+  minStock     Int               @default(0)
+  maxStock     Int?
+  unitPrice    Float             @default(0)
+  supplierName String?
+  expiryDate   DateTime?
+  status       InventoryStatus   @default(IN_STOCK)
+  location     String?
+  notes        String?
+  isActive     Boolean           @default(true)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  category     InventoryCategory @relation(fields: [categoryId], references: [id])
+  movements    StockMovement[]
 
   @@map("inventory_items")
 }
 
 model StockMovement {
-  id            String       @id @default(cuid())
+  id            String        @id @default(cuid())
   itemId        String
   type          MovementType
   quantity      Int
@@ -569,9 +698,9 @@ model StockMovement {
   reference     String?
   notes         String?
   userId        String?
-  previousStock Int          @default(0)
-  newStock      Int          @default(0)
-  createdAt     DateTime     @default(now())
+  previousStock Int           @default(0)
+  newStock      Int           @default(0)
+  createdAt     DateTime      @default(now())
   item          InventoryItem @relation(fields: [itemId], references: [id])
 
   @@map("stock_movements")
@@ -579,15 +708,15 @@ model StockMovement {
 
 // Permission Management Models
 model Permission {
-  id            String              @id @default(cuid())
-  name          String              @unique
-  description   String
-  module        String              // e.g., "orders", "menu", "staff"
-  action        String              // e.g., "read", "write", "delete", "admin"
-  resource      String?             // specific resource if needed
-  createdAt     DateTime            @default(now())
-  updatedAt     DateTime            @updatedAt
-  
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String
+  module      String // e.g., "orders", "menu", "staff"
+  action      String // e.g., "read", "write", "delete", "admin"
+  resource    String? // specific resource if needed
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
   // Relations
   rolePermissions RolePermission[]
   userPermissions UserPermission[]
@@ -604,7 +733,7 @@ model RolePermission {
   granted      Boolean    @default(true)
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
-  
+
   @@unique([role, permissionId])
   @@map("role_permissions")
 }
@@ -619,7 +748,7 @@ model UserPermission {
   expiresAt    DateTime?
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
-  
+
   @@unique([userId, permissionId])
   @@map("user_permissions")
 }
@@ -628,10 +757,10 @@ model ActivityLog {
   id         String   @id @default(cuid())
   userId     String
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  action     String   // DELETE_ORDER, EDIT_ORDER, CREATE_ORDER, etc.
-  entityType String   // ORDER, CUSTOMER, MENU_ITEM, etc.
-  entityId   String?  // ID of the affected entity
-  details    String?  // JSON string with additional details
+  action     String // DELETE_ORDER, EDIT_ORDER, CREATE_ORDER, etc.
+  entityType String // ORDER, CUSTOMER, MENU_ITEM, etc.
+  entityId   String? // ID of the affected entity
+  details    String? // JSON string with additional details
   ipAddress  String?
   userAgent  String?
   createdAt  DateTime @default(now())
@@ -641,33 +770,33 @@ model ActivityLog {
 
 // Security & Backup Models
 model SecuritySettings {
-  id                  String   @id @default(cuid())
-  passwordPolicy      String   // JSON for password policy
-  sessionTimeout      Int      @default(30) // minutes
-  maxLoginAttempts    Int      @default(5)
-  lockoutDuration     Int      @default(15) // minutes
-  twoFactorAuth       Boolean  @default(false)
-  auditLogging        Boolean  @default(true)
-  encryptionLevel     String   @default("basic") // basic, advanced, enterprise
-  ipWhitelist         String?  // JSON array of IPs
-  dataRetentionDays   Int      @default(90)
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  id                String   @id @default(cuid())
+  passwordPolicy    String // JSON for password policy
+  sessionTimeout    Int      @default(30) // minutes
+  maxLoginAttempts  Int      @default(5)
+  lockoutDuration   Int      @default(15) // minutes
+  twoFactorAuth     Boolean  @default(false)
+  auditLogging      Boolean  @default(true)
+  encryptionLevel   String   @default("basic") // basic, advanced, enterprise
+  ipWhitelist       String? // JSON array of IPs
+  dataRetentionDays Int      @default(90)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   @@map("security_settings")
 }
 
 model SecurityAudit {
-  id          String   @id @default(cuid())
-  userId      String
-  action      String
-  timestamp   DateTime @default(now())
-  ipAddress   String?
-  userAgent   String?
-  resource    String
-  status      String   @default("success") // success, failed, warning
-  details     String?  // JSON for additional details
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  timestamp DateTime @default(now())
+  ipAddress String?
+  userAgent String?
+  resource  String
+  status    String   @default("success") // success, failed, warning
+  details   String? // JSON for additional details
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([timestamp])
@@ -676,35 +805,35 @@ model SecurityAudit {
 }
 
 model BackupConfig {
-  id               String         @id @default(cuid())
+  id               String          @id @default(cuid())
   name             String
-  schedule         String         // JSON for schedule config
-  retentionDays    Int            @default(30)
-  compression      Boolean        @default(true)
-  encryption       Boolean        @default(true)
-  destinations     String         // JSON for backup destinations
-  includeFiles     Boolean        @default(true)
-  includeDatabases String         // JSON array of database names
-  status           String         @default("active") // active, inactive, error
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
+  schedule         String // JSON for schedule config
+  retentionDays    Int             @default(30)
+  compression      Boolean         @default(true)
+  encryption       Boolean         @default(true)
+  destinations     String // JSON for backup destinations
+  includeFiles     Boolean         @default(true)
+  includeDatabases String // JSON array of database names
+  status           String          @default("active") // active, inactive, error
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
   backupHistory    BackupHistory[]
 
   @@map("backup_configs")
 }
 
 model BackupHistory {
-  id             String       @id @default(cuid())
-  configId       String
-  startTime      DateTime
-  endTime        DateTime?
-  status         String       @default("running") // running, completed, failed, cancelled
-  size           BigInt       @default(0) // bytes
-  location       String?
-  error          String?
-  filesIncluded  Int          @default(0)
-  duration       Int          @default(0) // seconds
-  config         BackupConfig @relation(fields: [configId], references: [id], onDelete: Cascade)
+  id            String       @id @default(cuid())
+  configId      String
+  startTime     DateTime
+  endTime       DateTime?
+  status        String       @default("running") // running, completed, failed, cancelled
+  size          BigInt       @default(0) // bytes
+  location      String?
+  error         String?
+  filesIncluded Int          @default(0)
+  duration      Int          @default(0) // seconds
+  config        BackupConfig @relation(fields: [configId], references: [id], onDelete: Cascade)
 
   @@index([configId])
   @@index([startTime])
@@ -713,19 +842,19 @@ model BackupHistory {
 }
 
 model SecurityIncident {
-  id             String    @id @default(cuid())
-  type           String    // suspicious_login, multiple_failures, unauthorized_access, data_breach, malware
-  severity       String    @default("medium") // low, medium, high, critical
-  timestamp      DateTime  @default(now())
-  description    String
-  affectedUsers  String?   // JSON array of user IDs
-  ipAddress      String?
-  status         String    @default("open") // open, investigating, resolved, false_positive
-  assignedTo     String?
-  resolution     String?
-  resolvedAt     DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  id            String    @id @default(cuid())
+  type          String // suspicious_login, multiple_failures, unauthorized_access, data_breach, malware
+  severity      String    @default("medium") // low, medium, high, critical
+  timestamp     DateTime  @default(now())
+  description   String
+  affectedUsers String? // JSON array of user IDs
+  ipAddress     String?
+  status        String    @default("open") // open, investigating, resolved, false_positive
+  assignedTo    String?
+  resolution    String?
+  resolvedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@index([type])
   @@index([severity])
@@ -736,52 +865,52 @@ model SecurityIncident {
 
 // AI Training Models
 model AiModel {
-  id              String     @id @default(cuid())
-  name            String
-  type            String     // gpt-4, claude, local, etc.
-  status          String     @default("inactive") // active, inactive, training, error
-  version         String     @default("1.0.0")
-  accuracy        Float      @default(0.0)
-  lastTraining    DateTime?
-  parameters      String     // JSON for model parameters
-  description     String?
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
-  datasets        AiDataset[]
-  predictions     AiPrediction[]
+  id           String         @id @default(cuid())
+  name         String
+  type         String // gpt-4, claude, local, etc.
+  status       String         @default("inactive") // active, inactive, training, error
+  version      String         @default("1.0.0")
+  accuracy     Float          @default(0.0)
+  lastTraining DateTime?
+  parameters   String // JSON for model parameters
+  description  String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  datasets     AiDataset[]
+  predictions  AiPrediction[]
 
   @@map("ai_models")
 }
 
 model AiDataset {
-  id              String     @id @default(cuid())
-  name            String
-  type            String     // training, validation, test
-  size            Int        @default(0) // number of records
-  format          String     @default("json") // json, csv, txt
-  path            String?    // file path or URL
-  status          String     @default("pending") // pending, processing, ready, error
-  tags            String?    // JSON array of tags
-  description     String?
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
-  modelId         String?
-  model           AiModel?   @relation(fields: [modelId], references: [id], onDelete: SetNull)
+  id          String   @id @default(cuid())
+  name        String
+  type        String // training, validation, test
+  size        Int      @default(0) // number of records
+  format      String   @default("json") // json, csv, txt
+  path        String? // file path or URL
+  status      String   @default("pending") // pending, processing, ready, error
+  tags        String? // JSON array of tags
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  modelId     String?
+  model       AiModel? @relation(fields: [modelId], references: [id], onDelete: SetNull)
 
   @@map("ai_datasets")
 }
 
 model AiPrediction {
-  id              String     @id @default(cuid())
-  modelId         String
-  input           String     // JSON for input data
-  output          String     // JSON for output data
-  confidence      Float      @default(0.0)
-  executionTime   Int        @default(0) // milliseconds
-  feedback        String?    // user feedback
-  rating          Int?       // 1-5 rating
-  createdAt       DateTime   @default(now())
-  model           AiModel    @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  id            String   @id @default(cuid())
+  modelId       String
+  input         String // JSON for input data
+  output        String // JSON for output data
+  confidence    Float    @default(0.0)
+  executionTime Int      @default(0) // milliseconds
+  feedback      String? // user feedback
+  rating        Int? // 1-5 rating
+  createdAt     DateTime @default(now())
+  model         AiModel  @relation(fields: [modelId], references: [id], onDelete: Cascade)
 
   @@index([modelId])
   @@index([createdAt])
@@ -789,45 +918,45 @@ model AiPrediction {
 }
 
 model AiPrompt {
-  id              String     @id @default(cuid())
-  name            String
-  category        String     // system, user, assistant
-  content         String     // prompt content
-  variables       String?    // JSON array of variables
-  version         String     @default("1.0")
-  isActive        Boolean    @default(true)
-  usage           Int        @default(0) // usage count
-  successRate     Float      @default(0.0)
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
+  id          String   @id @default(cuid())
+  name        String
+  category    String // system, user, assistant
+  content     String // prompt content
+  variables   String? // JSON array of variables
+  version     String   @default("1.0")
+  isActive    Boolean  @default(true)
+  usage       Int      @default(0) // usage count
+  successRate Float    @default(0.0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   @@map("ai_prompts")
 }
 
 // Support System Models
 model SupportTicket {
-  id              String         @id @default(cuid())
-  ticketNumber    String         @unique @default(cuid())
-  title           String
-  description     String
-  priority        String         @default("medium") // low, medium, high, urgent
-  status          String         @default("open") // open, in_progress, resolved, closed
-  category        String         // technical, billing, general, bug_report
-  customerName    String?
-  customerEmail   String?
-  customerPhone   String?
-  assignedTo      String?        // staff user ID
-  tags            String?        // JSON array of tags
-  resolution      String?
-  resolvedAt      DateTime?
-  closedAt        DateTime?
-  estimatedHours  Float?
-  actualHours     Float?
-  satisfaction    Int?           // 1-5 rating
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
-  responses       TicketResponse[]
-  attachments     TicketAttachment[]
+  id             String             @id @default(cuid())
+  ticketNumber   String             @unique @default(cuid())
+  title          String
+  description    String
+  priority       String             @default("medium") // low, medium, high, urgent
+  status         String             @default("open") // open, in_progress, resolved, closed
+  category       String // technical, billing, general, bug_report
+  customerName   String?
+  customerEmail  String?
+  customerPhone  String?
+  assignedTo     String? // staff user ID
+  tags           String? // JSON array of tags
+  resolution     String?
+  resolvedAt     DateTime?
+  closedAt       DateTime?
+  estimatedHours Float?
+  actualHours    Float?
+  satisfaction   Int? // 1-5 rating
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  responses      TicketResponse[]
+  attachments    TicketAttachment[]
 
   @@index([status])
   @@index([priority])
@@ -838,15 +967,15 @@ model SupportTicket {
 }
 
 model TicketResponse {
-  id              String        @id @default(cuid())
-  ticketId        String
-  responderId     String?       // user ID who responded
-  responderName   String
-  responderType   String        @default("staff") // staff, customer, system
-  content         String
-  isInternal      Boolean       @default(false) // internal note vs customer response
-  createdAt       DateTime      @default(now())
-  ticket          SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  id            String        @id @default(cuid())
+  ticketId      String
+  responderId   String? // user ID who responded
+  responderName String
+  responderType String        @default("staff") // staff, customer, system
+  content       String
+  isInternal    Boolean       @default(false) // internal note vs customer response
+  createdAt     DateTime      @default(now())
+  ticket        SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
 
   @@index([ticketId])
   @@index([createdAt])
@@ -854,15 +983,15 @@ model TicketResponse {
 }
 
 model TicketAttachment {
-  id              String        @id @default(cuid())
-  ticketId        String
-  fileName        String
-  filePath        String
-  fileSize        Int           @default(0) // bytes
-  mimeType        String?
-  uploadedBy      String?       // user ID
-  createdAt       DateTime      @default(now())
-  ticket          SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  id         String        @id @default(cuid())
+  ticketId   String
+  fileName   String
+  filePath   String
+  fileSize   Int           @default(0) // bytes
+  mimeType   String?
+  uploadedBy String? // user ID
+  createdAt  DateTime      @default(now())
+  ticket     SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
 
   @@index([ticketId])
   @@map("ticket_attachments")
@@ -873,7 +1002,7 @@ model SupportKnowledgeBase {
   title           String
   content         String
   category        String
-  tags            String?  // JSON array of tags
+  tags            String? // JSON array of tags
   isPublished     Boolean  @default(false)
   viewCount       Int      @default(0)
   helpfulVotes    Int      @default(0)
@@ -891,19 +1020,19 @@ model SupportKnowledgeBase {
 
 // Delivery System Models
 model DeliveryZone {
-  id              String     @id @default(cuid())
-  name            String
-  description     String?
-  polygon         String     // JSON array of coordinates
-  deliveryFee     Float      @default(0)
-  minOrderAmount  Float      @default(0)
-  maxOrderAmount  Float?
-  estimatedTime   Int        @default(30) // minutes
-  isActive        Boolean    @default(true)
-  priority        Int        @default(1) // for overlapping zones
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
-  deliveries      Delivery[]
+  id             String     @id @default(cuid())
+  name           String
+  description    String?
+  polygon        String // JSON array of coordinates
+  deliveryFee    Float      @default(0)
+  minOrderAmount Float      @default(0)
+  maxOrderAmount Float?
+  estimatedTime  Int        @default(30) // minutes
+  isActive       Boolean    @default(true)
+  priority       Int        @default(1) // for overlapping zones
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  deliveries     Delivery[]
 
   @@map("delivery_zones")
 }
@@ -914,10 +1043,10 @@ model DeliveryPartner {
   phone           String
   email           String?
   licenseNumber   String?
-  vehicleType     String     // bike, scooter, car, truck
+  vehicleType     String // bike, scooter, car, truck
   vehicleNumber   String?
   status          String     @default("available") // available, busy, offline, suspended
-  currentLocation String?    // JSON coordinates
+  currentLocation String? // JSON coordinates
   rating          Float      @default(5.0)
   totalDeliveries Int        @default(0)
   isActive        Boolean    @default(true)
@@ -931,44 +1060,44 @@ model DeliveryPartner {
 }
 
 model Delivery {
-  id                 String           @id @default(cuid())
-  orderId            Int
-  courierId          String?
-  deliveryPartnerId  String?
-  zoneId             String?
-  trackingNumber     String           @unique @default(cuid())
-  status             String           @default("PENDING") // PENDING, ASSIGNED, PICKED_UP, IN_TRANSIT, DELIVERED, FAILED, RETURNED, CANCELLED
-  priority           String           @default("NORMAL") // LOW, NORMAL, HIGH, URGENT
-  pickupAddress      String?
-  pickupLatitude     Float?
-  pickupLongitude    Float?
-  deliveryAddress    String?
-  deliveryLatitude   Float?
-  deliveryLongitude  Float?
-  customerName       String?
-  customerPhone      String?
-  customerNotes      String?
-  deliveryFee        Float            @default(0)
-  tip                Float            @default(0)
+  id                    String             @id @default(cuid())
+  orderId               Int
+  courierId             String?
+  deliveryPartnerId     String?
+  zoneId                String?
+  trackingNumber        String             @unique @default(cuid())
+  status                String             @default("PENDING") // PENDING, ASSIGNED, PICKED_UP, IN_TRANSIT, DELIVERED, FAILED, RETURNED, CANCELLED
+  priority              String             @default("NORMAL") // LOW, NORMAL, HIGH, URGENT
+  pickupAddress         String?
+  pickupLatitude        Float?
+  pickupLongitude       Float?
+  deliveryAddress       String?
+  deliveryLatitude      Float?
+  deliveryLongitude     Float?
+  customerName          String?
+  customerPhone         String?
+  customerNotes         String?
+  deliveryFee           Float              @default(0)
+  tip                   Float              @default(0)
   estimatedDeliveryTime DateTime?
-  actualDeliveryTime   DateTime?
-  distance           Float?           // kilometers
-  assignedAt         DateTime?
-  pickedUpAt         DateTime?
-  deliveredAt        DateTime?
-  cancelledAt        DateTime?
-  cancellationReason String?
-  proofOfDelivery    String?          // photo URL or signature
-  rating             Int?             // 1-5 rating from customer
-  feedback           String?
-  notes              String?
-  createdAt          DateTime         @default(now())
-  updatedAt          DateTime         @updatedAt
-  order              Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  courier            Courier?         @relation(fields: [courierId], references: [id], onDelete: SetNull)
-  partner            DeliveryPartner? @relation(fields: [deliveryPartnerId], references: [id], onDelete: SetNull)
-  zone               DeliveryZone?    @relation(fields: [zoneId], references: [id], onDelete: SetNull)
-  trackingUpdates    DeliveryTracking[]
+  actualDeliveryTime    DateTime?
+  distance              Float? // kilometers
+  assignedAt            DateTime?
+  pickedUpAt            DateTime?
+  deliveredAt           DateTime?
+  cancelledAt           DateTime?
+  cancellationReason    String?
+  proofOfDelivery       String? // photo URL or signature
+  rating                Int? // 1-5 rating from customer
+  feedback              String?
+  notes                 String?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+  order                 Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  courier               Courier?           @relation(fields: [courierId], references: [id], onDelete: SetNull)
+  partner               DeliveryPartner?   @relation(fields: [deliveryPartnerId], references: [id], onDelete: SetNull)
+  zone                  DeliveryZone?      @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  trackingUpdates       DeliveryTracking[]
 
   @@index([status])
   @@index([orderId])
@@ -978,15 +1107,15 @@ model Delivery {
 }
 
 model DeliveryTracking {
-  id           String   @id @default(cuid())
-  deliveryId   String
-  status       String
-  location     String?  // address or description
-  latitude     Float?
-  longitude    Float?
-  notes        String?
-  timestamp    DateTime @default(now())
-  delivery     Delivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  id         String   @id @default(cuid())
+  deliveryId String
+  status     String
+  location   String? // address or description
+  latitude   Float?
+  longitude  Float?
+  notes      String?
+  timestamp  DateTime @default(now())
+  delivery   Delivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
 
   @@index([deliveryId])
   @@index([timestamp])
@@ -994,26 +1123,722 @@ model DeliveryTracking {
 }
 
 model Courier {
-  id                   String    @id @default(cuid())
+  id                   String     @id @default(cuid())
   name                 String
-  phone                String    @unique
+  phone                String     @unique
   email                String?
   avatar               String?
-  vehicleType          String    @default("MOTORCYCLE") // BIKE, MOTORCYCLE, CAR, WALKING
-  vehicleDetails       String?   // رنگ، پلاک، مدل
-  status               String    @default("AVAILABLE") // AVAILABLE, BUSY, OFFLINE, ON_BREAK
+  vehicleType          String     @default("MOTORCYCLE") // BIKE, MOTORCYCLE, CAR, WALKING
+  vehicleDetails       String? // رنگ، پلاک، مدل
+  status               String     @default("AVAILABLE") // AVAILABLE, BUSY, OFFLINE, ON_BREAK
   currentLocation      String?
   currentLatitude      Float?
   currentLongitude     Float?
-  isActive             Boolean   @default(true)
-  rating               Float     @default(5.0)
-  totalDeliveries      Int       @default(0)
-  successfulDeliveries Int       @default(0)
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
+  isActive             Boolean    @default(true)
+  rating               Float      @default(5.0)
+  totalDeliveries      Int        @default(0)
+  successfulDeliveries Int        @default(0)
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
   deliveries           Delivery[]
 
   @@index([status])
   @@index([isActive])
   @@map("couriers")
+}
+
+// ===============================
+// LOYALTY SYSTEM MODELS
+// ===============================
+
+// سطوح وفاداری (Bronze, Silver, Gold, VIP و ...)
+model LoyaltyTier {
+  id              String   @id @default(cuid())
+  name            String   @unique // "Bronze", "Silver", "Gold", "VIP"
+  nameEn          String?
+  nameAr          String?
+  description     String?
+  color           String   @default("#1890ff")
+  icon            String? // آیکن سطح
+  minPoints       Int      @default(0) // حداقل امتیاز برای این سطح
+  maxPoints       Int? // حداکثر امتیاز (null برای بالاترین سطح)
+  benefits        String   @default("[]") // JSON - مزایای این سطح
+  discountPercent Float    @default(0) // درصد تخفیف
+  priority        Int      @default(0) // اولویت نمایش
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  members LoyaltyMember[]
+
+  @@map("loyalty_tiers")
+}
+
+// اعضای باشگاه مشتریان
+model LoyaltyMember {
+  id                String    @id @default(cuid())
+  customerId        String    @unique // ارتباط با Customer
+  tierId            String // سطح فعلی
+  currentPoints     Int       @default(0) // امتیاز فعلی
+  totalEarnedPoints Int       @default(0) // کل امتیازات کسب شده
+  totalSpentPoints  Int       @default(0) // کل امتیازات مصرف شده
+  joinedAt          DateTime  @default(now()) // تاریخ عضویت
+  lastActivity      DateTime? // آخرین فعالیت
+  isActive          Boolean   @default(true)
+  notes             String? // یادداشت‌های مدیر
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relations
+  customer           Customer                   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  tier               LoyaltyTier                @relation(fields: [tierId], references: [id])
+  pointsTransactions LoyaltyPointsTransaction[]
+  rewardRedemptions  LoyaltyRewardRedemption[]
+  memberMissions     LoyaltyMemberMission[]
+
+  @@index([customerId])
+  @@index([tierId])
+  @@index([currentPoints])
+  @@index([isActive])
+  @@map("loyalty_members")
+}
+
+// قوانین امتیازدهی
+model LoyaltyPointsRule {
+  id           String    @id @default(cuid())
+  name         String // "خرید", "ثبت‌نام", "معرفی دوست"
+  description  String?
+  action       String // "PURCHASE", "REGISTRATION", "REFERRAL", "BIRTHDAY", "REVIEW"
+  pointsEarned Int // امتیاز کسب شده
+  conditions   String    @default("{}") // JSON - شرایط (مثل حداقل مبلغ خرید)
+  multiplier   Float     @default(1.0) // ضریب امتیاز
+  validFrom    DateTime? // تاریخ شروع اعتبار
+  validUntil   DateTime? // تاریخ پایان اعتبار
+  maxUsage     Int? // حداکثر استفاده (null = بی‌نهایت)
+  currentUsage Int       @default(0) // استفاده فعلی
+  isActive     Boolean   @default(true)
+  priority     Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relations
+  transactions LoyaltyPointsTransaction[]
+
+  @@index([action])
+  @@index([isActive])
+  @@index([validFrom, validUntil])
+  @@map("loyalty_points_rules")
+}
+
+// تراکنش‌های امتیاز
+model LoyaltyPointsTransaction {
+  id        String    @id @default(cuid())
+  memberId  String
+  ruleId    String? // قانون استفاده شده (اختیاری)
+  orderId   Int? // ارتباط با سفارش (اختیاری)
+  type      String // "EARNED", "SPENT", "EXPIRED", "ADJUSTED"
+  points    Int // مقدار امتیاز (مثبت یا منفی)
+  reason    String // دلیل تراکنش
+  details   String?   @default("{}") // JSON - جزئیات
+  reference String? // شماره مرجع
+  expiresAt DateTime? // تاریخ انقضا امتیاز
+  isManual  Boolean   @default(false) // آیا دستی اضافه شده؟
+  adminNote String? // یادداشت مدیر
+  createdAt DateTime  @default(now())
+
+  // Relations  
+  member LoyaltyMember      @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  rule   LoyaltyPointsRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  order  Order?             @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([memberId])
+  @@index([type])
+  @@index([createdAt])
+  @@index([expiresAt])
+  @@map("loyalty_points_transactions")
+}
+
+// جوایز و پاداش‌ها
+model LoyaltyReward {
+  id                String    @id @default(cuid())
+  title             String // عنوان جایزه
+  description       String?
+  type              String // "DISCOUNT_PERCENT", "DISCOUNT_FIXED", "FREE_ITEM", "GIFT"
+  value             Float // مقدار تخفیف یا ارزش جایزه
+  pointsCost        Int // امتیاز مورد نیاز
+  maxQuantity       Int? // حداکثر موجودی (null = بی‌نهایت)
+  usedQuantity      Int       @default(0) // تعداد استفاده شده
+  image             String? // تصویر جایزه
+  termsConditions   String? // شرایط و قوانین
+  validFrom         DateTime? // تاریخ شروع اعتبار
+  validUntil        DateTime? // تاریخ پایان اعتبار
+  minTierRequired   String? // حداقل سطح مورد نیاز
+  maxUsagePerMember Int? // حداکثر استفاده هر عضو
+  isActive          Boolean   @default(true)
+  priority          Int       @default(0)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relations
+  redemptions LoyaltyRewardRedemption[]
+
+  @@index([type])
+  @@index([pointsCost])
+  @@index([isActive])
+  @@index([validFrom, validUntil])
+  @@map("loyalty_rewards")
+}
+
+// مصرف جوایز
+model LoyaltyRewardRedemption {
+  id          String    @id @default(cuid())
+  memberId    String
+  rewardId    String
+  orderId     Int? // ارتباط با سفارش (اختیاری)
+  pointsSpent Int // امتیاز مصرف شده
+  status      String    @default("PENDING") // "PENDING", "CONFIRMED", "USED", "EXPIRED", "CANCELLED"
+  code        String?   @unique // کد استفاده (برای تخفیف)
+  expiresAt   DateTime? // تاریخ انقضا
+  usedAt      DateTime? // تاریخ استفاده
+  notes       String? // یادداشت
+  createdAt   DateTime  @default(now())
+
+  // Relations
+  member LoyaltyMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  reward LoyaltyReward @relation(fields: [rewardId], references: [id], onDelete: Cascade)
+  order  Order?        @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([memberId])
+  @@index([rewardId])
+  @@index([status])
+  @@index([expiresAt])
+  @@map("loyalty_reward_redemptions")
+}
+
+// کمپین‌های وفاداری
+model LoyaltyCampaign {
+  id                  String   @id @default(cuid())
+  title               String // عنوان کمپین
+  description         String?
+  type                String // "BIRTHDAY", "WELCOME", "SEASONAL", "REFERRAL", "CUSTOM"
+  targetAudience      String   @default("ALL") // "ALL", "TIER_BASED", "CUSTOM"
+  tierTargets         String   @default("[]") // JSON - سطوح هدف
+  bonusPoints         Int      @default(0) // امتیاز اضافی
+  bonusMultiplier     Float    @default(1.0) // ضریب امتیاز
+  startDate           DateTime
+  endDate             DateTime
+  maxParticipants     Int? // حداکثر شرکت‌کننده
+  currentParticipants Int      @default(0)
+  conditions          String   @default("{}") // JSON - شرایط شرکت
+  isActive            Boolean  @default(true)
+  autoTrigger         Boolean  @default(false) // فعال‌سازی خودکار
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  // Relations
+  missions LoyaltyMission[]
+
+  @@index([type])
+  @@index([isActive])
+  @@index([startDate, endDate])
+  @@map("loyalty_campaigns")
+}
+
+// ماموریت‌ها
+model LoyaltyMission {
+  id             String    @id @default(cuid())
+  campaignId     String? // ارتباط با کمپین (اختیاری)
+  title          String // عنوان ماموریت
+  description    String?
+  type           String // "ORDER_COUNT", "SPEND_AMOUNT", "VISIT_COUNT", "REFERRAL", "REVIEW"
+  target         Int // هدف (مثل ۳ سفارش، ۱۰۰۰ تومان)
+  reward         Int // پاداش امتیاز
+  timeLimit      Int? // مهلت زمانی (روز)
+  startDate      DateTime?
+  endDate        DateTime?
+  isRepeatable   Boolean   @default(false) // آیا قابل تکرار است؟
+  maxCompletions Int       @default(1) // حداکثر تکمیل
+  isActive       Boolean   @default(true)
+  priority       Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  // Relations
+  campaign       LoyaltyCampaign?       @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  memberMissions LoyaltyMemberMission[]
+
+  @@index([type])
+  @@index([isActive])
+  @@index([startDate, endDate])
+  @@map("loyalty_missions")
+}
+
+// پیشرفت ماموریت‌های اعضا
+model LoyaltyMemberMission {
+  id            String    @id @default(cuid())
+  memberId      String
+  missionId     String
+  progress      Int       @default(0) // پیشرفت فعلی
+  isCompleted   Boolean   @default(false)
+  completedAt   DateTime?
+  rewardClaimed Boolean   @default(false)
+  startedAt     DateTime  @default(now())
+  expiresAt     DateTime?
+
+  // Relations
+  member  LoyaltyMember  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  mission LoyaltyMission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, missionId])
+  @@index([memberId])
+  @@index([missionId])
+  @@index([isCompleted])
+  @@map("loyalty_member_missions")
+}
+
+// پیام‌رسانی باشگاه مشتریان
+model LoyaltyMessage {
+  id              String    @id @default(cuid())
+  title           String // عنوان پیام
+  content         String // محتوای پیام
+  type            String // "SMS", "PUSH", "EMAIL", "IN_APP"
+  targetType      String // "ALL", "TIER_BASED", "INDIVIDUAL", "CUSTOM"
+  targetTiers     String    @default("[]") // JSON - سطوح هدف
+  targetMembers   String    @default("[]") // JSON - اعضای هدف
+  scheduledAt     DateTime? // زمان ارسال برنامه‌ریزی شده
+  sentAt          DateTime? // زمان ارسال واقعی
+  totalRecipients Int       @default(0) // تعداد کل گیرندگان
+  successCount    Int       @default(0) // تعداد ارسال موفق
+  failedCount     Int       @default(0) // تعداد ارسال ناموفق
+  openRate        Float     @default(0) // نرخ بازشدن
+  clickRate       Float     @default(0) // نرخ کلیک
+  status          String    @default("DRAFT") // "DRAFT", "SCHEDULED", "SENDING", "SENT", "FAILED"
+  template        String? // قالب پیام
+  isAutomatic     Boolean   @default(false) // آیا خودکار است؟
+  triggerEvent    String? // رویداد محرک
+  createdBy       String? // کاربر ایجادکننده
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([type])
+  @@index([status])
+  @@index([scheduledAt])
+  @@index([createdAt])
+  @@map("loyalty_messages")
+}
+
+// تنظیمات باشگاه مشتریان
+model LoyaltySettings {
+  id                     String   @id @default(cuid())
+  isEnabled              Boolean  @default(true) // فعال/غیرفعال بودن کل سیستم
+  welcomeMessage         String? // پیام خوش‌آمدگویی
+  termsAndConditions     String? // قوانین و مقررات
+  privacyPolicy          String? // سیاست حریم خصوصی
+  pointsExpireDays       Int      @default(365) // مدت اعتبار امتیاز (روز)
+  minPointsToRedeem      Int      @default(100) // حداقل امتیاز برای استفاده
+  allowPartialRedemption Boolean  @default(true) // امکان استفاده جزئی امتیاز
+  autoTierUpgrade        Boolean  @default(true) // ارتقا خودکار سطح
+  emailNotifications     Boolean  @default(true) // اطلاع‌رسانی ایمیل
+  smsNotifications       Boolean  @default(true) // اطلاع‌رسانی پیامک
+  pushNotifications      Boolean  @default(true) // اطلاع‌رسانی Push
+  brandColors            String   @default("{}") // JSON - رنگ‌های برند
+  logoUrl                String? // لوگوی باشگاه
+  customCss              String? // CSS سفارشی
+  apiEnabled             Boolean  @default(false) // API فعال
+  apiKey                 String? // کلید API
+  webhookUrl             String? // آدرس Webhook
+  backupFrequency        String   @default("DAILY") // "HOURLY", "DAILY", "WEEKLY"
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  @@map("loyalty_settings")
+}
+
+// ===============================
+// MARKETING SYSTEM MODELS
+// ===============================
+
+model Campaign {
+  id          String    @id @default(cuid())
+  name        String
+  channel     String    // SMS, EMAIL, PUSH, BANNER, SOCIAL
+  content     String
+  config      String    @default("{}") // JSON for in-app/popup: renderer/triggers/caps/cta
+  targets     String    @default("[]") // JSON array
+  schedule    DateTime?
+  budget      Float?
+  status      String    @default("DRAFT") // DRAFT, SCHEDULED, RUNNING, PAUSED, COMPLETED, CANCELLED
+  metrics     String    @default("{}") // JSON for aggregated metrics
+  isSeedData  Boolean   @default(false) // flag for test data
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status])
+  @@index([channel])
+  @@index([schedule])
+  @@map("campaigns")
+}
+
+model Coupon {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  type        String    // PERCENTAGE, FIXED_AMOUNT, FREE_SHIPPING, BUY_ONE_GET_ONE
+  value       Float
+  minOrder    Float?
+  usageLimit  Int?
+  usedCount   Int       @default(0)
+  validFrom   DateTime?
+  validTo     DateTime?
+  active      Boolean   @default(true)
+  isSeedData  Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([code])
+  @@index([active])
+  @@index([validFrom, validTo])
+  @@map("coupons")
+}
+
+model Message {
+  id          String    @id @default(cuid())
+  title       String
+  body        String
+  channel     String    // SMS, EMAIL, PUSH, IN_APP
+  targets     String    @default("[]") // JSON array
+  scheduledAt DateTime?
+  sentAt      DateTime?
+  metrics     String    @default("{}") // JSON for delivery metrics
+  isSeedData  Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([channel])
+  @@index([scheduledAt])
+  @@map("messages")
+}
+
+model Segment {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  conditions  String   // JSON for segment conditions
+  memberCount Int      @default(0)
+  isActive    Boolean  @default(true)
+  isSeedData  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isActive])
+  @@map("segments")
+}
+
+model Referral {
+  id             String   @id @default(cuid())
+  name           String
+  rewardReferrer Float
+  rewardReferee  Float
+  codePattern    String
+  status         String   @default("ACTIVE") // ACTIVE, INACTIVE
+  totalReferrals Int      @default(0)
+  totalRewards   Float    @default(0)
+  isSeedData     Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([status])
+  @@map("referrals")
+}
+
+model SocialPost {
+  id          String    @id @default(cuid())
+  content     String
+  channel     String    // INSTAGRAM, FACEBOOK, TWITTER, LINKEDIN
+  schedule    DateTime?
+  status      String    @default("DRAFT") // DRAFT, SCHEDULED, POSTED, FAILED
+  metrics     String    @default("{}") // JSON for social metrics
+  isSeedData  Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([channel])
+  @@index([status])
+  @@index([schedule])
+  @@map("social_posts")
+}
+
+model Budget {
+  id           String   @id @default(cuid())
+  name         String
+  category     String   // CAMPAIGNS, SOCIAL, ADVERTISING, OTHER
+  totalBudget  Float
+  spentBudget  Float    @default(0)
+  period       String   // MONTHLY, QUARTERLY, YEARLY
+  startDate    DateTime
+  endDate      DateTime
+  campaigns    String   @default("[]") // JSON array of campaign IDs
+  isSeedData   Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([category])
+  @@index([period])
+  @@index([startDate, endDate])
+  @@map("budgets")
+}
+
+// مدل‌های بازاریابی
+model MarketingCampaign {
+  id              String    @id @default(cuid())
+  name            String    // نام کمپین
+  description     String?   // توضیحات
+  channel         String    // "SMS", "EMAIL", "PUSH", "BANNER", "SOCIAL"
+  content         String    // محتوای پیام یا بنر
+  targets         String    @default("[]") // JSON - هدف‌گذاری (segments, users)
+  scheduledAt     DateTime? // زمان برنامه‌ریزی شده
+  startedAt       DateTime? // زمان شروع واقعی
+  endedAt         DateTime? // زمان پایان
+  budget          Float?    // بودجه کمپین
+  spentBudget     Float     @default(0) // بودجه مصرف شده
+  status          String    @default("DRAFT") // "DRAFT", "SCHEDULED", "ACTIVE", "PAUSED", "COMPLETED", "CANCELLED"
+  totalSent       Int       @default(0) // تعداد کل ارسال
+  delivered       Int       @default(0) // تعداد تحویل موفق
+  opened          Int       @default(0) // تعداد باز شده
+  clicked         Int       @default(0) // تعداد کلیک
+  converted       Int       @default(0) // تعداد تبدیل
+  isTestData      Boolean   @default(false) // آیا داده تستی است؟
+  createdBy       String?   // کاربر ایجادکننده
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([status])
+  @@index([channel])
+  @@index([scheduledAt])
+  @@map("marketing_campaigns")
+}
+
+model MarketingCoupon {
+  id              String    @id @default(cuid())
+  code            String    @unique // کد کوپن
+  name            String    // نام کوپن
+  description     String?   // توضیحات
+  type            String    // "PERCENTAGE", "FIXED_AMOUNT", "FREE_SHIPPING"
+  value           Float     // مقدار تخفیف
+  minOrder        Float?    // حداقل مبلغ سفارش
+  maxDiscount     Float?    // حداکثر تخفیف (برای درصدی)
+  usageLimit      Int?      // محدودیت استفاده کل
+  userUsageLimit  Int       @default(1) // محدودیت استفاده هر کاربر
+  usedCount       Int       @default(0) // تعداد استفاده شده
+  validFrom       DateTime? // شروع اعتبار
+  validTo         DateTime? // پایان اعتبار
+  active          Boolean   @default(true) // فعال/غیرفعال
+  categories      String    @default("[]") // JSON - دسته‌بندی‌های مجاز
+  products        String    @default("[]") // JSON - محصولات مجاز
+  excludeProducts String    @default("[]") // JSON - محصولات مستثنی
+  isTestData      Boolean   @default(false) // آیا داده تستی است؟
+  createdBy       String?   // کاربر ایجادکننده
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([code])
+  @@index([active])
+  @@index([validFrom, validTo])
+  @@map("marketing_coupons")
+}
+
+model MarketingMessage {
+  id              String    @id @default(cuid())
+  title           String    // عنوان پیام
+  content         String    // محتوای پیام
+  channel         String    // "SMS", "EMAIL", "PUSH", "IN_APP"
+  templateType    String?   // نوع قالب
+  recipients      String    @default("[]") // JSON - لیست گیرندگان
+  segmentTargets  String    @default("[]") // JSON - بخش‌های هدف
+  scheduledAt     DateTime? // زمان برنامه‌ریزی
+  sentAt          DateTime? // زمان ارسال واقعی
+  totalRecipients Int       @default(0) // تعداد کل گیرندگان
+  delivered       Int       @default(0) // تعداد تحویل موفق
+  opened          Int       @default(0) // تعداد باز شده
+  clicked         Int       @default(0) // تعداد کلیک
+  bounced         Int       @default(0) // تعداد بازگشتی
+  status          String    @default("DRAFT") // "DRAFT", "SCHEDULED", "SENDING", "SENT", "FAILED"
+  isTestMessage   Boolean   @default(false) // آیا پیام تستی است؟
+  isTestData      Boolean   @default(false) // آیا داده تستی است؟
+  createdBy       String?   // کاربر ایجادکننده
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([channel])
+  @@index([status])
+  @@index([scheduledAt])
+  @@map("marketing_messages")
+}
+
+model MarketingSegment {
+  id          String   @id @default(cuid())
+  name        String   // نام بخش
+  description String?  // توضیحات
+  conditions  String   // JSON - شرایط بخش‌بندی
+  memberCount Int      @default(0) // تعداد اعضا
+  active      Boolean  @default(true) // فعال/غیرفعال
+  isTestData  Boolean  @default(false) // آیا داده تستی است؟
+  createdBy   String?  // کاربر ایجادکننده
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([active])
+  @@map("marketing_segments")
+}
+
+model MarketingReferral {
+  id              String    @id @default(cuid())
+  name            String    // نام برنامه ارجاع
+  description     String?   // توضیحات
+  referrerReward  Float     // پاداش ارجاع‌دهنده
+  refereeReward   Float     // پاداش ارجاع‌گیرنده
+  rewardType      String    // "POINTS", "DISCOUNT", "CASH"
+  codePattern     String    @default("REF{USER_ID}") // الگوی کد ارجاع
+  validFrom       DateTime? // شروع برنامه
+  validTo         DateTime? // پایان برنامه
+  maxReferrals    Int?      // حداکثر ارجاع هر کاربر
+  minOrderAmount  Float?    // حداقل مبلغ سفارش
+  totalReferrals  Int       @default(0) // کل ارجاع‌ها
+  totalRewards    Float     @default(0) // کل پاداش‌های پرداخت شده
+  active          Boolean   @default(true) // فعال/غیرفعال
+  isTestData      Boolean   @default(false) // آیا داده تستی است؟
+  createdBy       String?   // کاربر ایجادکننده
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([active])
+  @@map("marketing_referrals")
+}
+
+model MarketingBudget {
+  id            String   @id @default(cuid())
+  name          String   // نام بودجه
+  description   String?  // توضیحات
+  category      String   // "CAMPAIGNS", "SOCIAL", "ADVERTISING", "OTHER"
+  totalBudget   Float    // کل بودجه
+  spentBudget   Float    @default(0) // بودجه مصرف شده
+  period        String   // "MONTHLY", "QUARTERLY", "YEARLY"
+  startDate     DateTime // تاریخ شروع
+  endDate       DateTime // تاریخ پایان
+  campaigns     String   @default("[]") // JSON - کمپین‌های مرتبط
+  active        Boolean  @default(true) // فعال/غیرفعال
+  isTestData    Boolean  @default(false) // آیا داده تستی است؟
+  createdBy     String?  // کاربر ایجادکننده
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([category])
+  @@index([period])
+  @@index([startDate, endDate])
+  @@map("marketing_budgets")
+}
+
+// ————————————————————————————————
+// System Settings
+// ————————————————————————————————
+
+model Settings {
+  id                    String   @id @default("system")
+  // تنظیمات اصلی
+  restaurantName        String   @default("رستوران A-DROP")
+  restaurantAddress     String?
+  restaurantPhone       String?
+  currency              String   @default("IRR") // IRR, USD, EUR
+  currencySymbol        String   @default("﷼")
+  timezone              String   @default("Asia/Tehran")
+  
+  // ساعات کاری
+  workingHoursOpen      String   @default("08:00")
+  workingHoursClose     String   @default("23:00")
+  workingDaysOff        String   @default("[]") // JSON array of days
+  
+  // تنظیمات مالی
+  taxRate               Float    @default(9.0) // درصد مالیات
+  serviceCharge         Float    @default(10.0) // درصد هزینه سرویس
+  
+  // اطلاع‌رسانی
+  adminEmail            String?
+  adminPhone            String?
+  emailNotifications    Boolean  @default(true)
+  smsNotifications      Boolean  @default(false)
+  orderNotifications    Boolean  @default(true)
+  lowStockNotifications Boolean  @default(true)
+  
+  // امنیت
+  sessionTimeout        Int      @default(120) // minutes
+  maxLoginAttempts      Int      @default(5)
+  lockoutDuration       Int      @default(30) // minutes
+  
+  // سایر تنظیمات
+  maintenanceMode       Boolean  @default(false)
+  autoBackup           Boolean  @default(true)
+  
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@map("settings")
+}
+
+// ————————————————————————————————
+// AI Knowledge Base (دانش مرکزی هوش مصنوعی)
+// ————————————————————————————————
+
+model AIKnowledge {
+  id        String   @id @default(cuid())
+  tenantId  String   @default("self") // برای پشتیبانی چندرستورانی
+  type      String   // menu, hours, rules, faq, about, prompt, contact, etc.
+  title     String?  // عنوان (اختیاری)
+  data      Json     // اطلاعات ساختاریافته یا غیرساختاریافته هر بخش
+  language  String   @default("fa") // fa, en, ar (پشتیبانی چندزبانه)
+  isActive  Boolean  @default(true)
+  priority  Int      @default(0) // اولویت نمایش
+  version   Int      @default(1) // نسخه برای tracking تغییرات
+  createdBy String?  // کاربر ایجادکننده
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, type])
+  @@index([type, isActive])
+  @@index([language])
+  @@map("ai_knowledge")
+}
+
+model AISettings {
+  id                   String   @id @default("ai_system")
+  tenantId             String   @default("self")
+  
+  // تنظیمات عمومی
+  isEnabled            Boolean  @default(true)
+  defaultLanguage      String   @default("fa")
+  supportedLanguages   String   @default("[\"fa\", \"en\"]") // JSON array
+  
+  // تنظیمات رفتاری
+  responseStyle        String   @default("friendly") // friendly, formal, casual
+  responseLength       String   @default("medium") // short, medium, long
+  useEmoji             Boolean  @default(true)
+  
+  // تنظیمات قابلیت‌ها
+  enableOrdering       Boolean  @default(true) // امکان سفارش با AI
+  enableReservation    Boolean  @default(true) // امکان رزرو با AI
+  enableFeedback       Boolean  @default(true) // امکان دریافت بازخورد
+  
+  // تنظیمات پیشرفته
+  maxContextLength     Int      @default(1000) // حداکثر طول context
+  cacheEnabled         Boolean  @default(true) // فعال‌سازی کش
+  logConversations     Boolean  @default(true) // لاگ مکالمات
+  
+  // پرامپت پیشفرض
+  systemPrompt         String?  // پرامپت سیستمی اختصاصی
+  fallbackMessage      String?  // پیام پیشفرض در صورت عدم پاسخ
+  
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([tenantId])
+  @@map("ai_settings")
 }
