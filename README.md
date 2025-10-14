@@ -1,273 +1,585 @@
 # 🍕 A-DROP - Advanced Restaurant Management System
 
-## 📋 Overview
-A-DROP is a comprehensive restaurant management system built with **Next.js 14**, **TypeScript**, and **Antd v5**, featuring a complete **team management system**, order processing, inventory management, and advanced analytics.
+---
 
-## ✨ Key Features
+## Repository & Contact Information
 
-### 🎯 Team Management System
-- **Employee Management**: Complete CRUD operations for team members
-- **Role-Based Access Control**: Advanced permission system with customizable roles
-- **User Management**: System user accounts with role assignments
-- **Shift Scheduling**: Dynamic shift patterns and scheduling system
-- **Performance Tracking**: Employee performance metrics and analytics
+🔗 **Repository URL:** [https://github.com/adrop-app/adrop.git](https://github.com/adrop-app/adrop.git)
+👤 **GitHub Username:** adrop-app
+📧 **Email:** adrop.app.ai@gmail.com
+💬 **Telegram:** [blacknode_dev](https://t.me/blacknode_dev)
 
-### 🍽️ Restaurant Operations
-- **Order Management**: Real-time order processing and kitchen display
-- **Menu Management**: Dynamic menu items with categories and pricing
-- **Inventory Control**: Stock management with automated alerts
-- **Customer Management**: CRM system with loyalty programs
-- **Table Management**: Reservation and table status tracking
+---
 
-### 📊 Analytics & Reporting
-- **Real-time Dashboard**: Live metrics and KPI tracking
-- **Sales Analytics**: Revenue tracking and profit analysis
-- **Performance Reports**: Detailed operational insights
-- **Staff Analytics**: Team performance and productivity metrics
+## Project Overview
 
-## 🛠️ Technical Stack
+A-DROP is a comprehensive restaurant management system designed for restaurants, cafes, and fast-food businesses. Built with modern technologies like **Next.js 14**, **TypeScript**, and **Ant Design**, it provides complete solutions for team management, order processing, menu and inventory control, customer management, advanced analytics, and AI-powered features.
 
-### Frontend
-- **Next.js 14** - App Router with TypeScript
-- **Antd v5** - Modern UI component library with RTL support
-- **Zustand** - State management
-- **TailwindCSS** - Utility-first CSS framework
+### Key Features
 
-### Backend
-- **Next.js API Routes** - RESTful API endpoints
-- **Prisma ORM** - Database management
-- **TypeScript** - Type-safe development
+- Full team and staff management (add, edit, delete, assign roles and permissions)
+- Real-time order and table management
+- Dynamic menu and food category management
+- Inventory and stock control
+- Customer CRM and loyalty programs
+- Advanced analytics and dashboard reporting
+- Full Persian language and RTL support
+- High security and advanced access control
+- AI-powered smart customer chat and data analytics
 
-### Database
-- **PostgreSQL** - Primary database (production ready)
-- **SQLite** - Development database
-
-## 🚀 Getting Started
-
-### Prerequisites
-```bash
-node >= 18.0.0
-npm >= 9.0.0
-```
-
-### Installation
-```bash
-# Clone the repository
-git clone https://github.com/adrop-app/project.git
-cd project/A-DROP/admin-panel
-
-# Install dependencies
-npm install
-
-# Set up environment variables
-cp .env.example .env.local
-
-# Run database migrations
-npx prisma migrate dev
-
-# Seed the database
-npm run seed
-
-# Start development server
-npm run dev
-```
-
-### Environment Variables
-```env
-DATABASE_URL="your_database_url"
-NEXTAUTH_SECRET="your_secret_key"
-NEXTAUTH_URL="http://localhost:3000"
-```
-
-## 📁 Project Structure
+### Project Structure
 
 ```
 A-DROP/
-├── admin-panel/           # Main admin dashboard
-│   ├── app/              # Next.js 14 app directory
-│   │   ├── api/          # API routes
-│   │   ├── team-management/ # Team management pages
-│   │   └── ...           # Other feature pages
-│   ├── components/       # Reusable UI components
-│   ├── stores/          # Zustand state management
-│   ├── types/           # TypeScript definitions
-│   ├── lib/             # Utility functions
-│   └── prisma/          # Database schema and migrations
-├── customer-app/        # Customer-facing application
-├── superadmin-panel/    # Super admin interface
-└── website/            # Marketing website
+├── admin-panel/           # Restaurant admin dashboard
+├── customer-app/          # Customer-facing application
+├── superadmin-panel/      # Super admin interface
+└── website/               # Marketing website
 ```
 
-## 🎯 Team Management Features
+### Quick Start
 
-### Employee Management
-- ✅ Complete employee profiles with personal and work information
-- ✅ Document management (ID cards, certificates, etc.)
-- ✅ Emergency contact information
-- ✅ Salary and compensation tracking
+1. Clone the repository:
+	```bash
+	git clone https://github.com/adrop-app/adrop.git
+	cd A-DROP/admin-panel
+	```
+2. Install dependencies:
+	```bash
+	npm install
+	```
+3. Set environment variables:
+	```env
+	DATABASE_URL="..."
+	NEXTAUTH_SECRET="..."
+	NEXTAUTH_URL="http://localhost:3000"
+	```
+4. Run database migrations:
+	```bash
+	npx prisma migrate dev
+	```
+5. Start development server:
+	```bash
+	npm run dev
+	```
 
-### Role & Permission System
-- ✅ Hierarchical role structure (Admin → Supervisor → Employee → Intern)
-- ✅ Granular permission control (users:*, roles:*, team:*, etc.)
-- ✅ Department-based access control
-- ✅ Maximum member limits per role
+### Technical Highlights
 
-### User Account Management
-- ✅ System user creation and management
-- ✅ Role assignment and permission inheritance
-- ✅ Account activation/deactivation
-- ✅ Password management and security
+- **Next.js 14** and **TypeScript** for fast, secure development
+- **Ant Design** and **TailwindCSS** for modern, responsive UI
+- **Prisma ORM** for database management
+- **Zustand** for state management
+- **Full mobile and PWA support**
+- **High security with role-based authentication and access control**
 
-### Shift & Scheduling
-- ✅ Dynamic shift patterns (fixed, rotating, weekly, monthly)
-- ✅ Overtime calculation and management
-- ✅ Break time scheduling
-- ✅ Calendar integration with Persian date support
+### System Requirements
 
-## 🔧 API Endpoints
+- Node.js: 18.18+ (recommended LTS 20.x)
+- npm: 9+ (or pnpm/yarn if you prefer)
+- PowerShell (Windows) with script execution enabled for dev scripts
+- Git
+- SQLite (dev, auto-managed by Prisma) or PostgreSQL (production)
 
-### Team Management
-```
-GET    /api/team-management/members     # List all team members
-POST   /api/team-management/members     # Create new member
-PUT    /api/team-management/members/:id # Update member
-DELETE /api/team-management/members/:id # Delete member
+### Tech Stack & Versions
 
-GET    /api/team-management/roles       # List all roles
-POST   /api/team-management/roles       # Create new role
-PUT    /api/team-management/roles/:id   # Update role
-DELETE /api/team-management/roles/:id   # Delete role
+- Admin Panel:
+	- Next.js: 14.2.15
+	- React / React DOM: 18.3.1
+	- Ant Design: 5.22.x
+	- Prisma: 6.13.x (CLI) / @prisma/client 6.14.x
+	- TypeScript: 5.6.x
+	- TailwindCSS: 3.4.x
+	- State: Zustand 4.5.x, SWR/React Query
+	- Auth: next-auth 4.24.x
+	- Charts: chart.js, recharts, @ant-design/plots
 
-GET    /api/team-management/users       # List system users
-POST   /api/team-management/users       # Create user
-PUT    /api/team-management/users/:id   # Update user
-DELETE /api/team-management/users/:id   # Delete user
-```
+- Customer App:
+	- Next.js: 14.2.5
+	- React / React DOM: 18.2.0
+	- Ant Design: 5.19.0
+	- TypeScript: 5.4.x
+	- TailwindCSS: 3.4.x with RTL plugin
+	- State: Zustand 5.x
 
-### Orders & Operations
-```
-GET    /api/orders          # List orders
-POST   /api/orders          # Create order
-PUT    /api/orders/:id      # Update order
-DELETE /api/orders/:id      # Cancel order
+Optional AI runtime:
+- Ollama (local LLM) — optional; the system falls back to a built-in Simple AI engine.
 
-GET    /api/menu/items      # Menu items
-GET    /api/inventory       # Inventory status
-GET    /api/analytics       # Analytics data
-```
+---
 
-## 🎨 UI Components
+## Applications Overview (Monorepo)
 
-### Team Management Interface
-- **Employee Table**: Sortable, filterable employee list
-- **Role Management**: Permission matrix with drag-and-drop
-- **User Dashboard**: Account management interface
-- **Detail Drawers**: Comprehensive information panels
-- **Form Modals**: Create/edit interfaces with validation
+- admin-panel: Full-featured management dashboard for staff, menu, orders, inventory, analytics, security, and AI.
+- customer-app: Customer-facing ordering and reservation app (runs on a separate port).
+- superadmin-panel: Global admin shell (scaffold).
+- website: Marketing site (scaffold).
 
-### Design System
-- **Persian RTL Support**: Complete right-to-left layout
-- **Responsive Design**: Mobile-first approach
-- **Dark/Light Themes**: User preference support
-- **Accessibility**: WCAG 2.1 AA compliance
+---
 
-## 🔐 Security Features
+## Setup: Admin Panel (Windows PowerShell)
 
-- **JWT Authentication**: Secure session management
-- **Role-Based Authorization**: Granular access control
-- **Input Validation**: Comprehensive data sanitization
-- **CSRF Protection**: Cross-site request forgery prevention
-- **Rate Limiting**: API abuse prevention
+1) Install dependencies
 
-## 📱 Mobile Support
-
-- **Responsive Design**: Works on all device sizes
-- **Touch Optimized**: Mobile-friendly interactions
-- **Offline Support**: PWA capabilities
-- **Push Notifications**: Real-time updates
-
-## 🚀 Performance
-
-- **Next.js 14**: Latest performance optimizations
-- **Code Splitting**: Automatic bundle optimization
-- **Image Optimization**: Next.js image component
-- **Caching Strategy**: Redis integration ready
-- **Database Optimization**: Prisma query optimization
-
-## 🛡️ Type Safety
-
-- **100% TypeScript**: Full type coverage
-- **Strict Mode**: Enhanced type checking
-- **API Type Safety**: End-to-end type validation
-- **Component Props**: Fully typed React components
-
-## 🔄 Development Workflow
-
-```bash
-# Development
-npm run dev          # Start development server
-npm run build        # Build for production
-npm run start        # Start production server
-npm run lint         # Run ESLint
-npm run type-check   # TypeScript compilation check
-
-# Database
-npm run db:migrate   # Run migrations
-npm run db:seed      # Seed database
-npm run db:studio    # Open Prisma Studio
-npm run db:reset     # Reset database
+```powershell
+cd E:\project\A-DROP\admin-panel
+npm install
 ```
 
-## 📊 Current Status
+2) Environment file
 
-✅ **Completed Features**:
-- Team Management System (100%)
-- TypeScript Error Resolution (105 errors fixed)
-- UI Components with Antd v5
-- API Endpoints and Data Models
-- State Management with Zustand
-- RTL Support for Persian
+Create `admin-panel/.env.local` with at least:
 
-🚧 **In Progress**:
-- Advanced Analytics Dashboard
-- Mobile Application
-- Payment Gateway Integration
-- Real-time Notifications
+```env
+# Development (SQLite by default)
+DATABASE_URL="file:./dev.db"
 
-📋 **Planned Features**:
-- Multi-branch Support
-- Advanced Reporting
-- AI-powered Analytics
-- Integration Hub
+# NextAuth (change in production)
+NEXTAUTH_URL="http://localhost:3000"
+NEXTAUTH_SECRET="dev-secret-change-me"
 
-## 🤝 Contributing
+# AI (optional)
+AI_PROVIDER="ollama"           # or "simple" to force fallback
+OLLAMA_URL="http://127.0.0.1:11434"
+```
 
-1. Fork the repository
-2. Create feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit changes (`git commit -m 'Add amazing feature'`)
-4. Push to branch (`git push origin feature/amazing-feature`)
-5. Open Pull Request
+3) Database
 
-## 📄 License
+```powershell
+npx prisma migrate dev
+npx prisma db push # optional sync
+npm run db:seed
+npm run db:seed-permissions
+# Prisma Studio (optional)
+npx prisma studio
+```
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+4) Run the app
 
-## 📞 Support
+```powershell
+# Standard dev
+npm run dev
 
-For support and questions:
-- 📧 Email: support@adrop-app.com
-- 💬 Discord: [A-DROP Community](https://discord.gg/adrop)
-- 📱 Telegram: [@adrop_support](https://t.me/adrop_support)
+# Dev with AI helper scripts (starts Ollama if available)
+npm run ai:start
+```
 
-## 🙏 Acknowledgments
+App runs on http://localhost:3000
 
-- **Antd Team** - For the amazing UI component library
-- **Next.js Team** - For the powerful React framework
-- **Vercel** - For hosting and deployment solutions
-- **Community Contributors** - For feedback and contributions
+---
+
+## Setup: Customer App
+
+1) Install dependencies
+
+```powershell
+cd E:\project\A-DROP\customer-app
+npm install
+```
+
+2) Environment file
+
+Create `customer-app/.env.local`:
+
+```env
+NEXT_PUBLIC_API_URL="http://localhost:3000" # Admin API base
+```
+
+3) Run
+
+```powershell
+npm run dev        # runs on http://localhost:3300
+```
+
+You can also use the VS Code task named "customer-app: dev" to start it.
+
+---
+
+## Feature Map (Admin Panel)
+
+- AI Training Hub: Smart Chat, Multilingual, Analytics, Smart Customer, Knowledge Base, Settings
+- Orders: Real-time order board, kitchen display integration
+- Menu: Categories, items, pricing, availability
+- Inventory: Stock levels, alerts
+- Tables & Reservations: Table map, booking, check availability
+- Customers & Loyalty: Profiles, points, tiers
+- Marketing: Coupons, campaigns, surveys
+- Security: Users, roles, permissions, 2FA
+- Staff/Team Management: Members, scheduling, performance
+- Reports & Analytics: Sales, operations, staff performance
+
+## Feature Map (Customer App)
+
+- Browse menu with filters and categories
+- Cart and checkout; order submission to Admin API
+- Orders and live tracking
+- Table reservation with calendar and availability
+- Profile, addresses, order history
+- Loyalty points and rewards
+- Support tickets and chat
+- AI assistant for FAQs (menu, hours, address, reservations)
+
+For full details, see `customer-app/CUSTOMER-APP-SPEC.md`.
+
+---
+
+## Environment Variables (Summary)
+
+Admin Panel (`admin-panel/.env.local`):
+
+```env
+DATABASE_URL="file:./dev.db"         # Dev (SQLite) — use PostgreSQL in prod
+NEXTAUTH_URL="http://localhost:3000"
+NEXTAUTH_SECRET="dev-secret-change-me"
+
+# Optional AI
+AI_PROVIDER="ollama"                 # or simple
+OLLAMA_URL="http://127.0.0.1:11434"
+```
+
+Customer App (`customer-app/.env.local`):
+
+```env
+NEXT_PUBLIC_API_URL="http://localhost:3000"
+```
+
+Production (example):
+
+```env
+DATABASE_URL="postgresql://user:pass@host:5432/adrop?schema=public"
+NEXTAUTH_URL="https://admin.yourdomain.com"
+NEXTAUTH_SECRET="<long-random-string>"
+```
+
+---
+
+## AI Setup (Optional)
+
+- Install and run Ollama locally (Windows supported). You can use scripts:
+	- `npm run ai:setup` — initial setup
+	- `npm run ai:check` — health check
+	- `npm run ai:start` — starts server with AI helpers
+- If Ollama is not available, the API uses a built-in Simple AI engine to answer common questions using your Knowledge Base and Menu context.
+
+---
+
+## Troubleshooting
+
+1) net::ERR_CONNECTION_CLOSED
+
+- Ensure the server is running on the expected port (admin: 3000, customer: 3300).
+- Try http instead of https locally: http://localhost:3000
+- Windows Firewall/Antivirus: allow Node.js/Next.js; temporarily disable and test.
+- Corporate proxy/VPN: configure NO_PROXY for localhost; or set `NEXT_PUBLIC_API_URL` to `http://127.0.0.1:3000`.
+- Port conflicts: find and kill process using the port:
+	```powershell
+	netstat -ano | findstr :3000
+	taskkill /PID <pid> /F
+	```
+- If the browser shows the error intermittently, hard-refresh (Ctrl+F5) and clear cache.
+
+2) PowerShell scripts blocked
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+```
+
+3) Prisma migration issues
+
+- Regenerate client: `npx prisma generate`
+- Reset dev DB: `npm run db:reset`
+- Ensure `DATABASE_URL` is valid.
+
+4) Env not loading
+
+- Use `.env.local` in the app root (admin-panel or customer-app) and restart dev server.
+
+5) CORS/API base URL (customer-app)
+
+- Make sure `NEXT_PUBLIC_API_URL` points to the admin-panel origin.
+
+---
+
+## FAQ
+
+- Does it work without AI? Yes — all core features work. AI adds smart chat and analytics.
+- Can I use PostgreSQL in dev? Yes — set `DATABASE_URL` accordingly and run migrations.
+- How do I run both apps? Start admin on 3000, customer on 3300 in two terminals.
+- Is Persian RTL supported? Yes, with full RTL UI and Persian date support.
+
+---
+
+## Deployment (Docker, Production)
+
+We provide a `docker-compose.yml` for production-like setups (PostgreSQL + Redis + Admin Panel, optional Nginx):
+
+1) Create a `.env` next to `docker-compose.yml` with at least:
+
+```env
+DATABASE_PASSWORD=strong_db_password
+REDIS_PASSWORD=strong_redis_password
+NEXTAUTH_SECRET=<long-random-string>
+```
+
+2) Start core services (admin, db, redis):
+
+```powershell
+docker compose up -d postgres redis admin-panel
+```
+
+Admin panel will be available at http://localhost:3000
+
+3) Optional: start customer app and nginx reverse proxy profiles when ready:
+
+```powershell
+docker compose --profile customer up -d customer-app
+docker compose --profile production up -d nginx
+```
+
+Edit `nginx/nginx.conf` and SSL files under `nginx/ssl` for custom domains and HTTPS.
+
+Database URL used inside containers:
+
+```
+postgresql://adrop_user:${DATABASE_PASSWORD}@postgres:5432/adrop_db
+```
+
+Redis URL inside containers:
+
+```
+redis://:${REDIS_PASSWORD}@redis:6379
+```
+
+Note: For VMs/cloud, expose ports or place behind a load balancer and set `NEXTAUTH_URL` to your public admin URL.
+
+---
+
+### Support & Contact
+
+For questions and support:
+- 📧 Email: adrop.app.ai@gmail.com
+- 💬 Telegram: [blacknode_dev](https://t.me/blacknode_dev)
 
 ---
 
 **Built with ❤️ by the A-DROP Team**
 
-🌟 **Star us on GitHub if this project helped you!**
+---
+
+# 🍕 سیستم مدیریت رستوران A-DROP
+
+---
+
+## اطلاعات ریپوزیتوری و ارتباط
+
+🔗 **آدرس ریپوزیتوری:** [https://github.com/adrop-app/adrop.git](https://github.com/adrop-app/adrop.git)
+👤 **یوزرنیم گیت‌هاب:** adrop-app
+📧 **ایمیل:** adrop.app.ai@gmail.com
+💬 **تلگرام:** [blacknode_dev](https://t.me/blacknode_dev)
+
+---
+
+## معرفی پروژه
+
+سیستم مدیریت رستوران A-DROP یک راهکار جامع برای مدیریت رستوران‌ها، کافی‌شاپ‌ها و فست‌فودهاست که با استفاده از تکنولوژی‌های مدرن مانند **Next.js 14**، **TypeScript** و **Ant Design** توسعه یافته است. این سیستم امکانات کامل مدیریت تیم، سفارشات، منو، موجودی، مشتریان، گزارشات و هوش مصنوعی را در اختیار شما قرار می‌دهد.
+
+### امکانات کلیدی
+
+- مدیریت کامل تیم و پرسنل (افزودن، ویرایش، حذف، تعیین نقش و دسترسی)
+- مدیریت سفارشات و میزها به صورت لحظه‌ای
+- مدیریت منو و دسته‌بندی غذاها
+- مدیریت موجودی و انبار
+- مدیریت مشتریان و باشگاه وفاداری
+- گزارشات و داشبورد تحلیلی پیشرفته
+- پشتیبانی کامل از زبان فارسی و راست‌چین
+- امنیت بالا و کنترل دسترسی پیشرفته
+- هوش مصنوعی برای پاسخگویی هوشمند به مشتریان و تحلیل داده‌ها
+
+### ساختار پروژه
+
+```
+A-DROP/
+├── admin-panel/           # پنل مدیریت رستوران
+├── customer-app/          # اپلیکیشن مشتریان
+├── superadmin-panel/      # پنل سوپرادمین
+└── website/               # وبسایت معرفی
+```
+
+### راه‌اندازی سریع
+
+1. کلون کردن ریپوزیتوری:
+	```bash
+	git clone https://github.com/adrop-app/adrop.git
+	cd A-DROP/admin-panel
+	```
+2. نصب وابستگی‌ها:
+	```bash
+	npm install
+	```
+3. تنظیم متغیرهای محیطی:
+	```env
+	DATABASE_URL="..."
+	NEXTAUTH_SECRET="..."
+	NEXTAUTH_URL="http://localhost:3000"
+	```
+4. اجرای مهاجرت دیتابیس:
+	```bash
+	npx prisma migrate dev
+	```
+5. راه‌اندازی سرور توسعه:
+	```bash
+	npm run dev
+	```
+
+### ویژگی‌های فنی
+
+- **Next.js 14** و **TypeScript** برای توسعه سریع و امن
+- **Ant Design** و **TailwindCSS** برای رابط کاربری مدرن و واکنش‌گرا
+- **Prisma ORM** برای مدیریت دیتابیس
+- **Zustand** برای مدیریت وضعیت
+- **پشتیبانی کامل از موبایل و PWA**
+- **امنیت بالا با احراز هویت و کنترل دسترسی نقش‌محور**
+
+### پیش‌نیازها
+
+- Node.js: نسخه 18.18 یا جدیدتر (LTS 20 پیشنهادی)
+- npm 9 به بالا
+- PowerShell در ویندوز (اجازه اجرای اسکریپت‌ها)
+- Git
+- دیتابیس: SQLite برای توسعه، PostgreSQL برای تولید
+
+### نسخه‌ها و تکنولوژی‌ها
+
+- پنل ادمین:
+	- Next.js 14.2.15
+	- React 18.3.1
+	- Ant Design 5.22.x
+	- Prisma 6.13.x / @prisma/client 6.14.x
+	- TypeScript 5.6.x
+	- TailwindCSS 3.4.x
+	- Zustand 4.5.x، React Query/SWR
+	- next-auth 4.24.x
+
+- اپلیکیشن کاربر:
+	- Next.js 14.2.5
+	- React 18.2.0
+	- Ant Design 5.19.0
+	- TypeScript 5.4.x
+	- TailwindCSS 3.4.x + RTL
+	- Zustand 5.x
+
+هوش مصنوعی (اختیاری):
+- Ollama (محلی) — در صورت عدم دسترسی، موتور ساده داخلی فعال است.
+
+---
+
+## راه‌اندازی پنل ادمین (Windows)
+
+1) نصب پکیج‌ها
+
+```powershell
+cd E:\project\A-DROP\admin-panel
+npm install
+```
+
+2) متغیرهای محیطی (`.env.local`)
+
+```env
+DATABASE_URL="file:./dev.db"
+NEXTAUTH_URL="http://localhost:3000"
+NEXTAUTH_SECRET="dev-secret-change-me"
+AI_PROVIDER="ollama"
+OLLAMA_URL="http://127.0.0.1:11434"
+```
+
+3) دیتابیس
+
+```powershell
+npx prisma migrate dev
+npm run db:seed
+npm run db:seed-permissions
+```
+
+4) اجرا
+
+```powershell
+npm run dev
+# یا
+npm run ai:start
+```
+
+---
+
+## راه‌اندازی اپلیکیشن کاربر
+
+1) نصب
+
+```powershell
+cd E:\project\A-DROP\customer-app
+npm install
+```
+
+2) متغیرها
+
+```env
+NEXT_PUBLIC_API_URL="http://localhost:3000"
+```
+
+3) اجرا
+
+```powershell
+npm run dev   # روی پورت 3300
+```
+
+---
+
+## نقشه امکانات
+
+- پنل ادمین: سفارشات زنده، منو و دسته‌بندی، موجودی، میز و رزرو، مشتری و وفاداری، مارکتینگ، امنیت و نقش‌ها، مدیریت تیم، گزارش‌ها، هوش مصنوعی
+- اپ کاربر: مرور منو، سبد و پرداخت، پیگیری سفارش، رزرو میز، پروفایل و آدرس‌ها، امتیاز وفاداری، پشتیبانی، دستیار هوشمند
+
+برای جزئیات کامل به `customer-app/CUSTOMER-APP-SPEC.md` مراجعه کنید.
+
+---
+
+## راه‌اندازی هوش مصنوعی (اختیاری)
+
+- اسکریپت‌ها:
+	- `npm run ai:setup` — نصب و آماده‌سازی
+	- `npm run ai:check` — بررسی وضعیت
+	- `npm run ai:start` — اجرای توسعه با AI
+- در صورت عدم اجرای Ollama، سیستم از موتور ساده داخلی استفاده می‌کند.
+
+---
+
+## رفع اشکال (Troubleshooting)
+
+1) خطای net::ERR_CONNECTION_CLOSED
+
+- مطمئن شوید سرور روی پورت صحیح روشن است (ادمین 3000، کاربر 3300).
+- از http به‌جای https در لوکال استفاده کنید: http://localhost:3000
+- فایروال/آنتی‌ویروس ویندوز: اجازه دسترسی به Node.js/Next.js را بدهید.
+- پروکسی/VPN سازمانی: مقدار `NEXT_PUBLIC_API_URL` را `http://127.0.0.1:3000` بگذارید یا `NO_PROXY` را تنظیم کنید.
+- تداخل پورت: پردازش اشغال‌کننده پورت را ببندید:
+	```powershell
+	netstat -ano | findstr :3000
+	taskkill /PID <pid> /F
+	```
+- رفرش سخت مرورگر (Ctrl+F5) و پاک کردن کش.
+
+2) خطاهای Prisma
+- `npx prisma generate` و سپس `npm run db:reset`
+
+3) اسکریپت‌های PowerShell مسدود است
+- اجرای: `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`
+
+### پشتیبانی و ارتباط
+
+برای سوالات و پشتیبانی:
+- 📧 ایمیل: adrop.app.ai@gmail.com
+- 💬 تلگرام: [blacknode_dev](https://t.me/blacknode_dev)
+
+---
+
+**ساخته شده با ❤️ توسط تیم A-DROP**
+
+---
+
